@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8. tjedan · Ansible</title>
+<style>
+:root{
+  --bg:#f6f4ef; --paper:#fffdf8; --ink:#1c2230; --muted:#5d6577; --line:#e2ddd2;
+  --accent:#0f766e; --accent-soft:#d5efec; --warn:#b45309; --warn-soft:#fdf0d8;
+  --bad:#b91c1c; --bad-soft:#fde3e3;
+  --term:#111821; --term-ink:#d7dde8; --t-ok:#4ade80; --t-ch:#fbbf24; --t-bad:#f87171; --t-dim:#7b8698; --t-hd:#93c5fd;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#2a2f3a;overflow:hidden;font-family:var(--sans);color:var(--ink)}
+.deck{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center center;background:var(--bg);box-shadow:0 10px 40px rgba(0,0,0,.35);overflow:hidden}
+.slide{position:absolute;inset:0;padding:48px 64px 56px;display:none;flex-direction:column}
+.slide.active{display:flex;animation:in .35s ease}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+h1{font-size:60px;line-height:1.05;margin:0 0 16px;letter-spacing:-.02em}
+h2{font-size:38px;margin:0 0 6px;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:20px;margin:0 0 22px}
+.eyebrow{font:600 15px var(--mono);color:var(--accent);text-transform:uppercase;letter-spacing:.12em;margin-bottom:10px}
+p,li{font-size:22px;line-height:1.45}
+code{font-family:var(--mono);font-size:.9em;background:#ece8de;padding:1px 6px;border-radius:5px}
+.row{display:flex;gap:28px;flex:1;min-height:0}
+.col{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px}
+/* fragments */
+.f{opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s}
+.f.on{opacity:1;transform:none}
+/* code */
+pre.code{margin:0;background:var(--term);color:var(--term-ink);border-radius:12px;padding:14px 0;font:15.5px/1.5 var(--mono);overflow:hidden}
+pre.code .ln{display:block;padding:0 18px;min-height:1.5em;transition:background .25s,opacity .25s;border-left:3px solid transparent}
+pre.code.dim .ln{opacity:.38}
+pre.code.dim .ln.hl{opacity:1;background:rgba(147,197,253,.12);border-left-color:#93c5fd}
+.k{color:#93c5fd}.s{color:#fca5a5}.j{color:#c4b5fd}.b{color:#fcd34d}.c{color:#7b8698;font-style:italic}.p{color:#f472b6}.sec{color:#fcd34d}.cmd{color:#86efac}
+/* terminal */
+.term{background:var(--term);color:var(--term-ink);border-radius:12px;font:14.5px/1.45 var(--mono);padding:12px 16px;overflow:auto;white-space:pre;flex:1;min-height:0}
+.term .tl.ok{color:var(--t-ok)}.term .tl.changed{color:var(--t-ch)}.term .tl.failed,.term .tl.bad{color:var(--t-bad)}
+.term .tl.hd{color:var(--t-hd)}.term .tl.dim{color:var(--t-dim)}.term .tl.cmd{color:#fff}
+.term .tl.diffm{color:#fca5a5}.term .tl.diffp{color:#86efac}.term .tl.skip{color:#38bdf8}
+.term .okc{color:var(--t-ok)}.term .chc{color:var(--t-ch)}
+.term-title{display:flex;align-items:center;gap:7px;font:13px var(--mono);color:var(--muted);margin-bottom:6px}
+.dot{width:11px;height:11px;border-radius:50%;background:#e5534b;display:inline-block}.dot+.dot{background:#e0a92f}.dot+.dot+.dot{background:#4cae4f}
+/* buttons */
+.btns{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button{font:600 16px var(--sans);border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);border-radius:9px;padding:9px 16px;cursor:pointer;transition:transform .1s,background .2s}
+button:hover{background:#efe9dc}button:active{transform:translateY(1px)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{background:#0b5d57}
+button.ghost{border-color:var(--line);color:var(--muted);font-weight:500}
+button.sel{background:var(--ink);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+.drift{border-style:dashed;border-color:var(--warn);color:var(--warn);font-weight:500;font-size:14.5px;padding:7px 12px}
+.drift:hover{background:var(--warn-soft)}
+/* cards */
+.card{background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;transition:box-shadow .3s,border-color .3s}
+.card h4{margin:0 0 6px;font:700 17px var(--mono);display:flex;justify-content:space-between;align-items:center}
+.card h4 small{font:500 12px var(--sans);color:var(--muted);background:#eee9de;border-radius:20px;padding:2px 8px}
+.card.flash{border-color:var(--t-ch);box-shadow:0 0 0 4px rgba(251,191,36,.35)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{font:12.5px var(--mono);padding:2px 7px;border-radius:5px;background:#eee9de;color:#9a9385}
+.chip.have{background:var(--accent-soft);color:var(--accent)}
+.chip.bad{background:var(--bad-soft);color:var(--bad)}
+.kv{font:13.5px var(--mono);color:var(--muted);margin-top:6px}
+.kv b{color:var(--ink);font-weight:600}.kv b.bad{color:var(--bad)}
+.status{font-size:17px;padding:10px 14px;border-radius:10px;background:#eee9de;color:var(--muted);min-height:44px;display:flex;align-items:center}
+.status.good{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.status.warn{background:var(--warn-soft);color:var(--warn);font-weight:600}
+.status.bad{background:var(--bad-soft);color:var(--bad);font-weight:600}
+/* pills */
+.pill{display:inline-block;font:700 18px var(--mono);padding:4px 12px;border-radius:8px}
+.pill.ok{background:#dcfce7;color:#15803d}.pill.ch{background:#fef3c7;color:#a16207}.pill.fail{background:#fee2e2;color:#b91c1c}
+table.t{border-collapse:collapse;width:100%;font-size:20px}
+table.t th,table.t td{padding:11px 14px;border-bottom:1.5px solid var(--line);text-align:left;vertical-align:top}
+table.t th{font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+/* title slide */
+.title-slide{justify-content:center;background:radial-gradient(circle at 85% 20%,#d5efec 0,transparent 45%),var(--bg)}
+.title-slide h1{font-size:76px}
+.hint{position:absolute;bottom:40px;left:64px;font:14px var(--mono);color:var(--muted)}
+kbd{font:600 13px var(--mono);border:1.5px solid #cfc8b9;border-bottom-width:3px;border-radius:6px;padding:1px 7px;background:var(--paper)}
+/* ssh diagram */
+.ssh{position:relative;width:1150px;height:390px;margin-top:6px}
+.ssh svg{position:absolute;inset:0}
+.node{position:absolute;transform:translate(-50%,-50%);background:var(--paper);border:2px solid var(--ink);border-radius:12px;padding:10px 16px;text-align:center;font:600 17px var(--mono);min-width:230px;transition:box-shadow .3s,background .3s}
+.node small{display:block;font:500 12.5px var(--sans);color:var(--muted);margin-top:2px}
+.node.busy{background:var(--warn-soft);box-shadow:0 0 0 5px rgba(251,191,36,.35)}
+.node.done{background:var(--accent-soft)}
+.pkt{position:absolute;transform:translate(-50%,-50%);font:600 13px var(--mono);background:#1c2230;color:#fcd34d;padding:4px 9px;border-radius:6px;transition:left .9s cubic-bezier(.5,0,.3,1),top .9s cubic-bezier(.5,0,.3,1),opacity .3s;opacity:0;white-space:nowrap}
+.pkt.ret{background:var(--accent);color:#fff}
+.steps{display:flex;gap:8px;flex-wrap:wrap}
+.step{font-size:15px;padding:6px 12px;border-radius:20px;background:#eee9de;color:var(--muted);transition:all .25s}
+.step.cur{background:var(--ink);color:#fff}
+.step.past{background:var(--accent-soft);color:var(--accent)}
+.wire{stroke:#c9c2b3;stroke-width:2.5;fill:none}
+.wire.live{stroke:var(--accent);stroke-dasharray:8 6;animation:dash 1s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-28}}
+/* inventory */
+.hostgrid{display:flex;gap:16px}
+.grp{flex:1;border:2px dashed var(--line);border-radius:14px;padding:12px;transition:border-color .3s}
+.grp h5{margin:0 0 10px;font:700 15px var(--mono);color:var(--muted)}
+.srv{background:var(--paper);border:2px solid var(--line);border-radius:10px;padding:12px;margin-top:8px;font:600 18px var(--mono);transition:all .3s;display:flex;justify-content:space-between;align-items:center}
+.srv small{font:500 12.5px var(--mono);color:var(--muted)}
+.srv.on{border-color:var(--accent);background:var(--accent-soft);transform:translateX(4px)}
+/* browser mock */
+.browser{border:1.5px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;flex:1}
+.browser .bar{background:#eee9de;font:12.5px var(--mono);color:var(--muted);padding:6px 10px;display:flex;gap:8px;align-items:center}
+.browser .bar .url{background:#fff;border-radius:5px;padding:2px 8px;flex:1}
+.browser .pg{padding:12px 14px;font-family:sans-serif;border-top:10px solid gray;height:150px;transition:all .3s}
+.browser .pg h3{margin:0 0 6px;font-size:21px}
+.browser .pg p{margin:2px 0;font-size:13px;color:#444}
+.browser .pg.err{border-top-color:#ddd;color:#888;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+.browser .pg.err b{font-size:16px;color:#555}
+input[type=text]{font:15px var(--mono);padding:8px 10px;border:1.5px solid var(--ink);border-radius:8px;width:100%;background:var(--paper)}
+label.chk{font-size:15px;white-space:nowrap;font-family:var(--mono);display:flex;align-items:center;gap:6px;color:var(--muted)}
+/* quiz */
+.quiz{display:grid;grid-template-columns:1fr 1fr;gap:16px;flex:1}
+.q{background:var(--paper);border:2px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;transition:all .25s;display:flex;flex-direction:column;gap:8px}
+.q:hover{border-color:var(--ink)}
+.q pre{margin:0;font:14.5px/1.45 var(--mono);white-space:pre-wrap}
+.q .ans{display:none;font-size:16.5px;line-height:1.4}
+.q.open .ans{display:block}
+.q.open.yes{border-color:#16a34a;background:#f0fdf4}.q.open.no{border-color:var(--bad);background:#fef2f2}
+.q .tag{font:700 14px var(--mono)}
+.q.yes .tag{color:#15803d}.q.no .tag{color:var(--bad)}
+/* checklist */
+.check li{list-style:none;font-size:19px;padding:5px 0;cursor:pointer;display:flex;gap:10px;align-items:flex-start}
+.check{padding:0;margin:0}
+.check li .box{flex:none;width:22px;height:22px;border:2px solid var(--ink);border-radius:5px;margin-top:3px;display:grid;place-items:center;font-size:15px;color:#fff;transition:background .2s}
+.check li.done .box{background:var(--accent);border-color:var(--accent)}
+.check li.done span{color:var(--muted);text-decoration:line-through}
+.big{font-size:44px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+/* chrome */
+.progress{position:absolute;top:0;left:0;height:5px;background:var(--accent);transition:width .3s;z-index:5}
+.nav{position:absolute;right:18px;bottom:14px;display:flex;gap:8px;align-items:center;z-index:5;font:13px var(--mono);color:var(--muted)}
+.nav button{padding:3px 11px;font-size:18px;border-color:var(--line)}
+.foot{position:absolute;left:64px;bottom:14px;font:13px var(--mono);color:#a39c8e;z-index:6;display:flex;align-items:center;gap:8px}
+.foot .ver{font:13px var(--mono);padding:3px 9px;border:1.5px solid var(--line);border-radius:20px;color:var(--muted);background:var(--paper)}
+.foot .ver:hover{border-color:var(--ink);color:var(--ink)}
+.badge{font:600 12px var(--mono);padding:3px 9px;border-radius:20px;background:var(--warn-soft);color:var(--warn);display:none}
+.badge.on{display:inline-block}
+.verpanel{position:absolute;left:64px;bottom:50px;width:520px;max-height:430px;overflow:auto;background:var(--paper);border:1.5px solid var(--ink);border-radius:14px;padding:16px 20px;box-shadow:0 14px 40px rgba(0,0,0,.18);z-index:7;display:none}
+.verpanel.open{display:block;animation:in .2s ease}
+.verpanel h3{margin:0 0 10px;font-size:18px}
+.vrow{border-left:3px solid var(--line);padding:2px 0 10px 14px;margin-left:4px;position:relative}
+.vrow:before{content:"";position:absolute;left:-7.5px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--paper);border:2.5px solid var(--accent)}
+.vrow:first-child:before{background:var(--accent)}
+.vrow .vh{font:600 14px var(--mono)}.vrow .vh span{color:var(--muted);font-weight:400;margin-left:8px}
+.vrow ul{margin:4px 0 0;padding-left:18px}.vrow li{font-size:15px;line-height:1.4}
+.vrow .sl{font:12px var(--mono);color:var(--warn)}
+</style>
+</head>
+<body>
+<div class="deck" id="deck">
+<div class="progress" id="progress"></div>
+
+<!-- 1. NASLOV -->
+<section class="slide title-slide">
+  <div class="eyebrow">Praktikum · 8. tjedan</div>
+  <h1>Configuration management:<br>Ansible</h1>
+  <p class="sub" style="font-size:24px;max-width:780px">Ne pišeš <em>korake</em>. Opišeš <strong>kakav server treba biti</strong>, a Ansible napravi samo ono što fali.</p>
+  <div class="hint"><kbd>→</kbd> <kbd>Space</kbd> naprijed · <kbd>←</kbd> natrag · gumbi na slajdovima su interaktivni</div>
+</section>
+
+<!-- 2. BASH VS ANSIBLE -->
+<section class="slide">
+  <div class="eyebrow">Zašto ne bash skripta?</div>
+  <h2>Pokreni oboje dvaput</h2>
+  <p class="sub">Isti posao: instaliraj nginx, napravi mapu, kopiraj stranicu.</p>
+  <div class="row">
+    <div class="col">
+      <pre class="code" data-lang="bash">#!/bin/bash
+set -e                       # stani na prvoj grešci
+apt-get install -y nginx
+mkdir /home/student/projekt
+cp index.html /var/www/html/</pre>
+      <div class="btns"><button class="primary" onclick="runBash()">▶ ./setup.sh</button><span class="kv" id="bashN">pokrenuto 0×</span></div>
+      <div class="term" id="tBash"></div>
+    </div>
+    <div class="col">
+      <pre class="code" data-lang="yaml">- ansible.builtin.apt:  { name: nginx, state: present }
+- ansible.builtin.file: { path: /home/student/projekt,
+                          state: directory }
+- ansible.builtin.copy: { src: index.html,
+                          dest: /var/www/html/ }</pre>
+      <div class="btns"><button class="primary" onclick="runAns()">▶ ansible-playbook setup.yml</button><span class="kv" id="ansN">pokrenuto 0×</span></div>
+      <div class="term" id="tAns"></div>
+    </div>
+  </div>
+  <div class="btns" style="margin-top:12px"><button class="ghost" onclick="resetCmp()">↺ novi, čisti server</button></div>
+</section>
+
+<!-- 3. IDEMPOTENTNOST -->
+<section class="slide">
+  <div class="eyebrow">Ključna riječ tjedna</div>
+  <h2>Idempotentnost</h2>
+  <p class="sub">Pokreneš deset puta, rezultat je isti kao nakon prvog.</p>
+  <table class="t">
+    <tr><th style="width:22%"></th><th>Bash skripta</th><th>Ansible</th></tr>
+    <tr class="f"><td><b>naredba</b></td><td><code>mkdir /home/student/projekt</code></td><td><code>file: path=… state=directory</code></td></tr>
+    <tr class="f"><td><b>znači</b></td><td>„napravi mapu”</td><td>„mapa <b>treba postojati</b>”</td></tr>
+    <tr class="f"><td><b>drugi put</b></td><td style="color:var(--bad)"><code>File exists</code>, skripta pada</td><td style="color:var(--accent)">mapa postoji → <code>ok</code>, ništa se ne radi</td></tr>
+  </table>
+  <div style="display:flex;gap:28px;margin-top:30px;align-items:flex-start">
+    <div class="f"><span class="pill ok">ok</span><p style="margin:8px 0 0;font-size:18px">stanje je već bilo dobro</p></div>
+    <div class="f"><span class="pill ch">changed</span><p style="margin:8px 0 0;font-size:18px">Ansible je nešto promijenio</p></div>
+    <div class="f"><span class="pill fail">failed</span><p style="margin:8px 0 0;font-size:18px">greška, taj server staje</p></div>
+    <div class="f" style="margin-left:auto;background:var(--ink);color:#fff;border-radius:14px;padding:16px 20px;max-width:420px">
+      <div style="font:600 13px var(--mono);color:#93c5fd;letter-spacing:.1em">NAJBOLJI TEST</div>
+      <div style="font-size:21px;margin-top:4px">Drugo pokretanje istog playbooka mora dati <code style="background:#333b4b;color:#fcd34d">changed=0</code></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. KAKO RADI -->
+<section class="slide">
+  <div class="eyebrow">Arhitektura</div>
+  <h2>Što se događa kad pokreneš jedan task?</h2>
+  <div class="steps" id="sshSteps">
+    <span class="step">1 · SSH spajanje</span><span class="step">2 · pošalji Python modul</span><span class="step">3 · izvrši na serveru</span><span class="step">4 · vrati rezultat</span><span class="step">5 · obriši modul</span>
+  </div>
+  <div class="ssh" id="ssh">
+    <svg width="1150" height="390">
+      <path class="wire" id="w0" d="M235 195 C 520 195, 600 65, 845 65"/>
+      <path class="wire" id="w1" d="M235 195 L 845 195"/>
+      <path class="wire" id="w2" d="M235 195 C 520 195, 600 325, 845 325"/>
+    </svg>
+    <div class="node" id="ctl" style="left:140px;top:195px;min-width:190px">💻 control node<small>tvoje računalo · ovdje je Ansible</small></div>
+    <div class="node" id="n0" style="left:960px;top:65px">web1<small id="s0">managed node · SSH + Python</small></div>
+    <div class="node" id="n1" style="left:960px;top:195px">web2<small id="s1">managed node · SSH + Python</small></div>
+    <div class="node" id="n2" style="left:960px;top:325px">db1<small id="s2">managed node · SSH + Python</small></div>
+    <div class="pkt" id="p0"></div><div class="pkt" id="p1"></div><div class="pkt" id="p2"></div>
+  </div>
+  <div class="btns"><button class="primary" id="sshBtn" onclick="sshStep()">Sljedeći korak ▶</button><button class="ghost" onclick="sshReset()">↺ ispočetka</button>
+    <span class="kv" id="sshTxt" style="font-size:16px;margin-left:8px">Na serveru <b>ne treba nikakav agent</b>: samo SSH i Python.</span></div>
+</section>
+
+<!-- 5. INVENTORY -->
+<section class="slide">
+  <div class="eyebrow">inventory.ini</div>
+  <h2>Na kojim serverima? <code style="font-size:30px">hosts:</code></h2>
+  <p class="sub">Klikni uzorak i vidi koje servere pogađa.</p>
+  <div class="row">
+    <div class="col" style="flex:1.05">
+      <pre class="code dim" id="inv" data-lang="ini">[web]
+web1 ansible_port=2221 boja=steelblue
+web2 ansible_port=2222 boja=seagreen
+
+[db]
+db1 ansible_port=2223
+
+[all:vars]
+ansible_host=127.0.0.1
+ansible_user=deploy
+ansible_ssh_private_key_file=.ssh/id_ed25519</pre>
+      <div class="term" id="tInv" style="flex:none;height:150px"></div>
+    </div>
+    <div class="col">
+      <div class="btns" id="invBtns">
+        <button onclick="inv('all')">all</button><button onclick="inv('web')">web</button><button onclick="inv('db')">db</button><button onclick="inv('web1')">web1</button><button onclick="inv('web:!web2')">web:!web2</button>
+      </div>
+      <div class="hostgrid">
+        <div class="grp" id="gweb"><h5>[web]</h5><div class="srv" id="hweb1">web1 <small>:2221</small></div><div class="srv" id="hweb2">web2 <small>:2222</small></div></div>
+        <div class="grp" id="gdb"><h5>[db]</h5><div class="srv" id="hdb1">db1 <small>:2223</small></div></div>
+      </div>
+      <p style="font-size:18px;color:var(--muted);margin:4px 0 0"><b style="color:var(--ink)">[all:vars]</b> vrijedi za sve servere, a <code>boja=</code> iza imena je <b style="color:var(--ink)">host var</b>: samo za taj server.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 6. ANATOMIJA PLAYBOOKA -->
+<section class="slide">
+  <div class="eyebrow">01-paketi.yml</div>
+  <h2>Anatomija playbooka</h2>
+  <div class="row" style="margin-top:8px">
+    <div class="col" style="flex:1.25">
+      <pre class="code" id="pb1" data-lang="yaml">- name: Osnovni paketi
+  hosts: all
+  become: true
+  vars:
+    alati: [curl, htop, tree, jq, unzip, tzdata]
+    nepotrebno: [nano, telnet]
+  tasks:
+    - name: Instaliraj alate s popisa
+      ansible.builtin.apt:
+        name: "{{ alati }}"
+        state: present
+        update_cache: true
+    - name: Ukloni pakete koji ne trebaju
+      ansible.builtin.apt:
+        name: "{{ nepotrebno }}"
+        state: absent
+    - name: Postavi vremensku zonu
+      ansible.builtin.file:
+        src: /usr/share/zoneinfo/Europe/Zagreb
+        dest: /etc/localtime
+        state: link</pre>
+    </div>
+    <div class="col" style="gap:10px;font-size:19px">
+      <div class="f card" data-target="pb1" data-hl="0-1"><b>Play</b>: ime i <b>na kojim serverima</b>. <code>all</code> = sva tri.</div>
+      <div class="f card" data-target="pb1" data-hl="2"><code>become: true</code> = sudo. Instalacija paketa traži root.</div>
+      <div class="f card" data-target="pb1" data-hl="3-5"><b>Varijable</b>: popis je podatak, ne kod. Novi alat = novi element popisa.</div>
+      <div class="f card" data-target="pb1" data-hl="7-11"><b>Task</b> = jedan modul + parametri. <code>{{ alati }}</code> je Jinja2.</div>
+      <div class="f card" data-target="pb1" data-hl="10,15"><code>present</code> / <code>absent</code>: opisuješ <b>stanje</b>, ne radnju.</div>
+      <div class="f card" data-target="pb1" data-hl="16-20"><code>file</code> + <code>state: link</code> = <code>ln -s</code>, ali idempotentno.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 7. SIMULATOR 01 -->
+<section class="slide">
+  <div class="eyebrow">Simulator · 01-paketi.yml</div>
+  <h2>Pokreni, pa pokreni opet</h2>
+  <div class="row" style="margin-top:12px">
+    <div class="col" style="flex:1.2">
+      <div class="btns">
+        <button class="primary" id="run01" onclick="run01()">▶ ansible-playbook 01-paketi.yml</button>
+        <span class="kv" id="n01">pokrenuto 0×</span>
+      </div>
+      <div class="term" id="t01"></div>
+      <div class="status" id="st01">Server je čist. Pokreni playbook.</div>
+    </div>
+    <div class="col" style="flex:.8">
+      <div id="cards01" style="display:flex;flex-direction:column;gap:10px"></div>
+      <div style="font:600 13px var(--mono);color:var(--warn);letter-spacing:.08em;margin-top:4px">NETKO JE RUČNO DIRAO SERVER…</div>
+      <div class="btns">
+        <button class="drift" onclick="drift01('web2','nano')">web2: <code>apt install nano</code></button>
+        <button class="drift" onclick="drift01('db1','htop')">db1: <code>apt remove htop</code></button>
+        <button class="drift" onclick="drift01('web1','tz')">web1: zona → UTC</button>
+      </div>
+      <div class="btns"><button class="ghost" onclick="reset01()">↺ make server-down && server-up</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- 8. HANDLER -->
+<section class="slide">
+  <div class="eyebrow">Simulator · 03-nginx.yml</div>
+  <h2>Handler i playbook kao izvor istine</h2>
+  <div class="row" style="margin-top:10px">
+    <div class="col" style="flex:1.15">
+      <div style="display:flex;gap:10px;align-items:center">
+        <span style="font:14px var(--mono);color:var(--muted);white-space:nowrap">-e naslov=</span>
+        <input type="text" id="naslov" value="Pozdrav iz praktikuma!" spellcheck="false">
+        <label class="chk"><input type="checkbox" id="diff03" checked> --diff</label>
+      </div>
+      <div class="btns"><button class="primary" id="run03" onclick="run03()">▶ ansible-playbook 03-nginx.yml</button><span class="kv" id="cmd03"></span></div>
+      <div class="term" id="t03"></div>
+    </div>
+    <div class="col" style="flex:.85">
+      <div style="display:flex;gap:10px">
+        <div class="browser"><div class="bar">● <span class="url">localhost:8081</span></div><div class="pg" id="pg-web1"></div></div>
+        <div class="browser"><div class="bar">● <span class="url">localhost:8082</span></div><div class="pg" id="pg-web2"></div></div>
+      </div>
+      <div style="font:600 13px var(--mono);color:var(--warn);letter-spacing:.08em">RUČNE IZMJENE NA SERVERU</div>
+      <div class="btns">
+        <button class="drift" onclick="drift03('edit')">web1: <code>vim index.html</code></button>
+        <button class="drift" onclick="drift03('stop')">web2: <code>systemctl stop nginx</code></button>
+      </div>
+      <div class="btns"><button class="ghost" onclick="reset03()">↺ čisti serveri</button></div>
+      <div class="card" style="font-size:16.5px;line-height:1.45"><b>Handler</b> se izvrši samo kad ga task pozove (<code>notify</code>) <b>i</b> taj task je <span class="pill ch" style="font-size:14px;padding:1px 6px">changed</span>. Ista stranica → nginx se ne dira.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 9. KVIZ -->
+<section class="slide">
+  <div class="eyebrow">Modul, a ne shell</div>
+  <h2>Koji je task idempotentan?</h2>
+  <p class="sub">Klikni karticu za odgovor.</p>
+  <div class="quiz">
+    <div class="q no" onclick="this.classList.toggle('open')"><pre><span class="k">- ansible.builtin.shell</span>: mkdir /home/student/projekt</pre><div class="ans"><span class="tag">✗ NIJE</span> · <code>shell</code> ne zna je li se išta promijenilo: uvijek <code>changed</code>, a drugi put padne na <code>File exists</code>.</div></div>
+    <div class="q yes" onclick="this.classList.toggle('open')"><pre><span class="k">- ansible.builtin.file</span>:
+    path: /home/student/projekt
+    state: directory</pre><div class="ans"><span class="tag">✓ JEST</span> · modul provjeri stanje. Mapa postoji → <code>ok</code>.</div></div>
+    <div class="q no" onclick="this.classList.toggle('open')"><pre><span class="k">- ansible.builtin.shell</span>: >
+    echo "alias projekt='cd ~/projekt'"
+    >> ~/.bashrc</pre><div class="ans"><span class="tag">✗ NIJE</span> · svako pokretanje doda <b>još jedan</b> redak. Ispravno: <code>lineinfile</code>.</div></div>
+    <div class="q yes" onclick="this.classList.toggle('open')"><pre><span class="k">- ansible.builtin.command</span>: df --output=avail -m /
+  register: disk
+  changed_when: false</pre><div class="ans"><span class="tag">✓ JEST</span> · naredba samo <b>čita</b>, a <code>changed_when: false</code> to kaže Ansibleu. Ovo je legitimna upotreba <code>command</code>.</div></div>
+  </div>
+</section>
+
+<!-- 10. LAB -->
+<section class="slide">
+  <div class="eyebrow">Zadatak lab-08</div>
+  <h2>Što predaješ</h2>
+  <div class="row" style="margin-top:14px">
+    <div class="col">
+      <ul class="check" id="check">
+        <li><div class="box">✓</div><span><code>inventory.ini</code>: barem 2 grupe i 2 servera</span></li>
+        <li><div class="box">✓</div><span>barem 2 playbooka, jedan cilja samo jednu grupu</span></li>
+        <li><div class="box">✓</div><span>moduli <code>apt</code>, <code>file</code>/<code>copy</code>, <code>template</code>, <code>service</code></span></li>
+        <li><div class="box">✓</div><span>bez <code>shell</code>/<code>command</code> gdje postoji modul</span></li>
+        <li><div class="box">✓</div><span>varijabla, template <code>.j2</code> i handler</span></li>
+        <li><div class="box">✓</div><span>u PR-u: <code>PLAY RECAP</code> prvog i drugog pokretanja</span></li>
+        <li><div class="box">✓</div><span><code>.ssh/</code> <b>nije</b> u gitu</span></li>
+        <li><div class="box">✓</div><span>AI korišten → zapis u <code>docs/ai-log.md</code></span></li>
+      </ul>
+    </div>
+    <div class="col" style="justify-content:center;flex:.8">
+      <div class="big">Pokreni dvaput.</div>
+      <div class="big" style="color:var(--accent)">Drugi put <span style="font-family:var(--mono);font-size:38px">changed=0</span>.</div>
+      <p style="color:var(--muted);font-size:19px;margin-top:18px">Rok: početak sljedećeg termina (računa se otvaranje PR-a).<br>Cijela lekcija: <code>docs/week-08-ansible.md</code></p>
+    </div>
+  </div>
+</section>
+
+<div class="foot">Praktikum · 8. tjedan · Ansible · <button class="ver" id="verBtn" onclick="toggleVer()"></button><span class="badge" id="slideBadge"></span></div>
+<div class="verpanel" id="verPanel"><h3>Povijest izmjena</h3><div id="verList"></div></div>
+<div class="nav"><button onclick="prev()" aria-label="Natrag">‹</button><span id="count"></span><button onclick="next()" aria-label="Naprijed">›</button></div>
+</div>
+
+<script>
+/* ---------- povijest izmjena ----------
+   Novi unos ide NA VRH. slides = brojevi slajdova koje je izmjena dirala
+   (na tim slajdovima se u podnožju pokaže oznaka). Prazno = cijela prezentacija. */
+const VERZIJE=[
+  {v:'1.1',d:'2026-12-03',sto:['Povijest izmjena u podnožju (klik na verziju ili tipka V)','Oznaka u podnožju na slajdovima koji su se promijenili'],slides:[]},
+  {v:'1.0',d:'2026-12-03',sto:['Prva verzija: 10 slajdova','Simulatori za 01-paketi.yml i 03-nginx.yml','Animacija SSH toka, inventory, kviz „modul, a ne shell”'],slides:[]},
+];
+
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const HOSTS=['web1','web2','db1'];
+
+/* ---------- syntax highlighting ---------- */
+function splitComment(l){let q=null;for(let i=0;i<l.length;i++){const c=l[i];if(q){if(c===q)q=null;continue}if(c==='"'||c==="'"){q=c;continue}if(c==='#'&&(i===0||l[i-1]===' '))return[l.slice(0,i),l.slice(i)]}return[l,'']}
+function hlVal(s){return esc(s).replace(/("[^"]*")|(\{\{.*?\}\})|\b(true|false|present|absent|directory|link|started|reloaded)\b/g,(m,str,jin,kw)=>str?`<span class="s">${str}</span>`:jin?`<span class="j">${jin}</span>`:`<span class="b">${kw}</span>`)}
+const HL={
+  yaml(l){const[code,com]=splitComment(l);const m=code.match(/^(\s*)(-\s+)?([A-Za-z_][\w.\-]*)(:)(.*)$/);let o;
+    if(m)o=esc(m[1])+(m[2]?`<span class="p">-</span>`+m[2].slice(1):'')+`<span class="k">${m[3]}</span>:`+hlVal(m[5]);
+    else o=hlVal(code).replace(/^(\s*)-/,'$1<span class="p">-</span>');
+    return o+(com?`<span class="c">${esc(com)}</span>`:'')},
+  bash(l){const[code,com]=splitComment(l);const o=esc(code).replace(/^(\s*)(\S+)/,'$1<span class="cmd">$2</span>');return(l.startsWith('#!')?`<span class="c">${esc(l)}</span>`:o+(com?`<span class="c">${esc(com)}</span>`:''))},
+  ini(l){if(/^\s*\[/.test(l))return`<span class="sec">${esc(l)}</span>`;return esc(l).replace(/([\w]+)=/g,'<span class="k">$1</span>=')}
+};
+document.querySelectorAll('pre.code').forEach(p=>{const f=HL[p.dataset.lang]||esc;p.innerHTML=p.textContent.split('\n').map(l=>`<span class="ln">${f(l)||' '}</span>`).join('')});
+function setHL(pre,spec){const lines=pre.querySelectorAll('.ln');lines.forEach(l=>l.classList.remove('hl'));if(!spec){pre.classList.remove('dim');return}
+  pre.classList.add('dim');spec.split(',').forEach(part=>{const[a,b]=part.split('-').map(Number);for(let i=a;i<=(isNaN(b)?a:b);i++)lines[i]&&lines[i].classList.add('hl')})}
+
+/* ---------- deck engine ---------- */
+const deck=$('#deck'),slides=[...document.querySelectorAll('.slide')];let cur=0;
+function fit(){const s=Math.min(innerWidth/1280,innerHeight/720);deck.style.transform=`translate(-50%,-50%) scale(${s})`}
+addEventListener('resize',fit);fit();
+const frags=i=>[...slides[i].querySelectorAll('.f')];
+function updateHL(i){const pres=new Set(frags(i).filter(f=>f.dataset.target).map(f=>f.dataset.target));
+  pres.forEach(id=>{const shown=frags(i).filter(f=>f.dataset.target===id&&f.classList.contains('on'));setHL(document.getElementById(id),shown.length?shown.at(-1).dataset.hl:null)})}
+function show(i,all){cur=Math.max(0,Math.min(slides.length-1,i));slides.forEach((s,k)=>s.classList.toggle('active',k===cur));
+  frags(cur).forEach(f=>f.classList.toggle('on',!!all));updateHL(cur);
+  $('#progress').style.width=((cur+1)/slides.length*100)+'%';$('#count').textContent=`${cur+1} / ${slides.length}`;
+  try{history.replaceState(null,'','#'+(cur+1))}catch(e){}}
+function next(){const h=frags(cur).find(f=>!f.classList.contains('on'));if(h){h.classList.add('on');updateHL(cur)}else if(cur<slides.length-1)show(cur+1,false)}
+function prev(){const on=frags(cur).filter(f=>f.classList.contains('on'));if(on.length){on.at(-1).classList.remove('on');updateHL(cur)}else if(cur>0)show(cur-1,true)}
+addEventListener('keydown',e=>{const t=e.target.tagName;if(t==='INPUT'||t==='TEXTAREA')return;
+  if(['ArrowRight','PageDown'].includes(e.key)||(e.key===' '&&t!=='BUTTON')){e.preventDefault();next()}
+  else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();prev()}
+  else if(e.key==='Home')show(0);else if(e.key==='End')show(slides.length-1,true)});
+let tx=null;addEventListener('touchstart',e=>tx=e.touches[0].clientX,{passive:true});
+addEventListener('touchend',e=>{if(tx===null)return;const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>60)(d<0?next:prev)();tx=null});
+show((parseInt(location.hash.slice(1))||1)-1,false);
+
+/* ---------- terminal ---------- */
+async function out(term,lines,delay=55){for(const l of lines){if(l.fn)l.fn();if(l.h!==undefined){const d=document.createElement('div');d.className='tl '+(l.c||'');d.innerHTML=l.h;term.appendChild(d);term.scrollTop=term.scrollHeight}await sleep(l.d??delay)}}
+const star=t=>esc(t+' '+'*'.repeat(Math.max(3,44-t.length)));
+const PLAY=n=>({h:star(`PLAY [${n}]`),c:'hd',d:200});
+const TASK=n=>({h:'\n'+star(`TASK [${n}]`),c:'hd',d:160});
+const HANDLER=n=>({h:'\n'+star(`RUNNING HANDLER [${n}]`),c:'hd',d:160});
+const R=(st,h,x='')=>({h:`${st}: [${h}]${esc(x)}`,c:st});
+function recap(rc){const l=[{h:'\n'+star('PLAY RECAP'),c:'hd',d:120}];
+  Object.entries(rc).forEach(([h,r])=>l.push({h:`<span class="${r.ch?'chc':'okc'}">${h.padEnd(10)}</span>: <span class="okc">ok=${r.ok}</span>  ${r.ch?`<span class="chc">changed=${r.ch}</span>`:'changed=0'}  failed=0`,d:90}));return l}
+
+/* ---------- 2. bash vs ansible ---------- */
+let cmp={bash:0,ans:0},busyCmp=false;
+async function runBash(){if(busyCmp)return;busyCmp=true;const t=$('#tBash');t.innerHTML='';cmp.bash++;$('#bashN').textContent=`pokrenuto ${cmp.bash}×`;
+  const first=cmp.bash===1;
+  await out(t,[{h:'$ ./setup.sh',c:'cmd'},{h:'+ apt-get install -y nginx',c:'dim'},{h:first?'Setting up nginx (1.24.0) ...':'nginx is already the newest version.'},
+    {h:'+ mkdir /home/student/projekt',c:'dim'},
+    ...(first?[{h:'+ cp index.html /var/www/html/',c:'dim'},{h:'\n✓ gotovo',c:'ok'}]
+      :[{h:"mkdir: cannot create directory\n  '/home/student/projekt': File exists",c:'bad'},{h:'\n✗ exit 1: skripta je stala, cp se nije ni izvršio',c:'bad'}])],110);busyCmp=false}
+async function runAns(){if(busyCmp)return;busyCmp=true;const t=$('#tAns');t.innerHTML='';cmp.ans++;$('#ansN').textContent=`pokrenuto ${cmp.ans}×`;
+  const s=cmp.ans===1?'changed':'ok';
+  await out(t,[{h:'$ ansible-playbook setup.yml',c:'cmd'},TASK('apt'),R(s,'web1'),TASK('file'),R(s,'web1'),TASK('copy'),R(s,'web1'),
+    ...recap({web1:{ok:3,ch:cmp.ans===1?3:0}}),...(cmp.ans>1?[{h:'\n✓ ništa za napraviti, sve je već kako treba',c:'ok'}]:[])],90);busyCmp=false}
+function resetCmp(){cmp={bash:0,ans:0};$('#tBash').innerHTML='';$('#tAns').innerHTML='';$('#bashN').textContent=$('#ansN').textContent='pokrenuto 0×'}
+
+/* ---------- 4. ssh animacija ---------- */
+const CTL=[235,195],SRV=[[830,65],[830,195],[830,325]];let sshI=-1;
+function place(p,[x,y]){p.style.left=x+'px';p.style.top=y+'px'}
+function sshReset(){sshI=-1;document.querySelectorAll('#sshSteps .step').forEach(s=>s.className='step');
+  [0,1,2].forEach(i=>{const p=$('#p'+i);p.style.transition='none';place(p,CTL);p.style.opacity=0;p.className='pkt';p.offsetWidth;p.style.transition='';
+    $('#n'+i).className='node';$('#s'+i).textContent='managed node · SSH + Python';$('#w'+i).classList.remove('live')});
+  $('#sshBtn').textContent='Sljedeći korak ▶';$('#sshTxt').innerHTML='Na serveru <b>ne treba nikakav agent</b>: samo SSH i Python.'}
+const SSH_TXT=['Ansible se spoji na sve servere <b>paralelno</b>, preko običnog SSH-a.','Za svaki task pošalje mali Python program (modul, npr. <code>apt</code>).',
+  'Modul provjeri stanje i promijeni <b>samo ono što fali</b>.','Vrati JSON: <code>changed</code> true ili false. Odatle dolazi <code>ok</code> / <code>changed</code>.','Modul se obriše. Na serveru <b>ne ostaje ništa</b>.'];
+function sshStep(){if(sshI>=4){sshReset();return}sshI++;
+  document.querySelectorAll('#sshSteps .step').forEach((s,k)=>s.className='step'+(k<sshI?' past':k===sshI?' cur':''));
+  $('#sshTxt').innerHTML=SSH_TXT[sshI];
+  [0,1,2].forEach(i=>{const p=$('#p'+i),n=$('#n'+i);
+    if(sshI===0){$('#w'+i).classList.add('live')}
+    if(sshI===1){p.textContent='apt.py';p.className='pkt';place(p,CTL);p.style.opacity=1;requestAnimationFrame(()=>requestAnimationFrame(()=>place(p,SRV[i])))}
+    if(sshI===2){p.style.opacity=0;n.className='node busy';$('#s'+i).textContent='⚙ izvršava apt…'}
+    if(sshI===3){n.className='node';$('#s'+i).textContent='gotovo';p.textContent=i===2?'{"changed": true}':'{"changed": false}';p.className='pkt ret';p.style.opacity=1;requestAnimationFrame(()=>place(p,CTL))}
+    if(sshI===4){p.style.opacity=0;n.className='node done';$('#s'+i).textContent='modul obrisan · nema agenta';$('#w'+i).classList.remove('live')}
+  });
+  $('#sshBtn').textContent=sshI>=4?'↺ još jednom':'Sljedeći korak ▶'}
+sshReset();
+
+/* ---------- 5. inventory ---------- */
+const INV={all:{l:'0-2,4-5,7-10',h:HOSTS},web:{l:'0-2,7-10',h:['web1','web2']},db:{l:'4-5,7-10',h:['db1']},web1:{l:'1,7-10',h:['web1']},'web:!web2':{l:'0-1,7-10',h:['web1']}};
+function inv(p){const c=INV[p];setHL($('#inv'),c.l);HOSTS.forEach(h=>$('#h'+h).classList.toggle('on',c.h.includes(h)));
+  document.querySelectorAll('#invBtns button').forEach(b=>b.classList.toggle('sel',b.textContent===p));
+  const t=$('#tInv');t.innerHTML='';out(t,[{h:`$ ansible '${p}' -m ping`,c:'cmd'},...c.h.map(h=>({h:`${h} | SUCCESS => {"ping": "pong"}`,c:'ok'}))],120)}
+
+/* ---------- 7. simulator 01-paketi ---------- */
+const ALATI=['curl','htop','tree','jq','unzip','tzdata'],NEPO=['nano','telnet'];let s01={},n01=0,busy01=false;
+function reset01(){if(busy01)return;HOSTS.forEach(h=>s01[h]={pk:new Set(),tz:'Etc/UTC'});n01=0;$('#t01').innerHTML='';$('#n01').textContent='pokrenuto 0×';
+  status01('','Server je čist. Pokreni playbook.');render01()}
+function status01(cls,txt){const s=$('#st01');s.className='status '+cls;s.innerHTML=`<span>${txt}</span>`}
+function render01(flash){$('#cards01').innerHTML=HOSTS.map(h=>{const st=s01[h];
+  return `<div class="card${flash&&flash.includes(h)?' flash':''}" id="c01-${h}"><h4>${h}<small>${h==='db1'?'db':'web'}</small></h4><div class="chips">${ALATI.map(p=>`<span class="chip ${st.pk.has(p)?'have':''}">${p}</span>`).join('')}${NEPO.filter(p=>st.pk.has(p)).map(p=>`<span class="chip bad">${p}</span>`).join('')}</div><div class="kv">zona: <b class="${st.tz==='Europe/Zagreb'?'':'bad'}">${st.tz}</b></div></div>`}).join('')}
+function flash(h){const c=$('#c01-'+h);render01([h]);setTimeout(()=>{const c=$('#c01-'+h);c&&c.classList.remove('flash')},900)}
+function drift01(h,what){if(busy01)return;const st=s01[h];
+  if(what==='nano')st.pk.add('nano');if(what==='htop')st.pk.delete('htop');if(what==='tz')st.tz='Etc/UTC';
+  flash(h);status01('warn',`Server <b>&nbsp;${h}&nbsp;</b> više nije u stanju koje opisuje playbook. Pokreni ga ponovno.`)}
+async function run01(){if(busy01)return;busy01=true;$('#run01').disabled=true;const t=$('#t01');t.innerHTML='';n01++;$('#n01').textContent=`pokrenuto ${n01}×`;
+  status01('','Ansible radi…');const rc={};HOSTS.forEach(h=>rc[h]={ok:0,ch:0});
+  const step=(h,changed,fn)=>({fn:()=>{rc[h].ok++;if(changed){rc[h].ch++;fn&&fn();flash(h)}},h:`${changed?'changed':'ok'}: [${h}]`,c:changed?'changed':'ok',d:changed?260:90});
+  const L=[{h:'$ ansible-playbook 01-paketi.yml',c:'cmd'},{h:'',d:40},PLAY('Osnovni paketi'),TASK('Gathering Facts'),...HOSTS.map(h=>step(h,false))];
+  L.push(TASK('Instaliraj alate s popisa'));HOSTS.forEach(h=>{const st=s01[h];const ch=ALATI.some(p=>!st.pk.has(p));L.push(step(h,ch,()=>ALATI.forEach(p=>st.pk.add(p))))});
+  L.push(TASK('Ukloni pakete koji ne trebaju'));HOSTS.forEach(h=>{const st=s01[h];const ch=NEPO.some(p=>st.pk.has(p));L.push(step(h,ch,()=>NEPO.forEach(p=>st.pk.delete(p))))});
+  L.push(TASK('Postavi vremensku zonu'));HOSTS.forEach(h=>{const st=s01[h];const ch=st.tz!=='Europe/Zagreb';L.push(step(h,ch,()=>st.tz='Europe/Zagreb'))});
+  await out(t,L,90);await out(t,recap(rc),90);
+  const changedHosts=HOSTS.filter(h=>rc[h].ch);
+  if(!changedHosts.length)status01('good','✓ changed=0 na sva tri servera: playbook je idempotentan.');
+  else if(n01===1)status01('warn',`Prvo pokretanje: server je doveden u opisano stanje. Pokreni opet!`);
+  else status01('warn',`Ansible je popravio samo ono što je netko promijenio: ${changedHosts.map(h=>`<b>&nbsp;${h}&nbsp;</b>`).join(', ')}. Pokreni još jednom → changed=0.`);
+  busy01=false;$('#run01').disabled=false}
+reset01();
+
+/* ---------- 8. simulator 03-nginx ---------- */
+const WEB=['web1','web2'],BOJA={web1:'steelblue',web2:'seagreen'},DEF='Pozdrav iz praktikuma!';let s03={},busy03=false;
+function reset03(){if(busy03)return;WEB.forEach(h=>s03[h]={nginx:false,run:false,title:null});$('#t03').innerHTML='';$('#naslov').value=DEF;cmd03();render03()}
+function render03(){WEB.forEach(h=>{const st=s03[h],pg=$('#pg-'+h);
+  if(!st.nginx||!st.run){pg.className='pg err';pg.style.borderTopColor='';pg.innerHTML=`<b>Ne mogu se spojiti</b><p>${st.nginx?'nginx je zaustavljen':'nginx nije instaliran'}</p>`}
+  else{pg.className='pg';pg.style.borderTopColor=BOJA[h];pg.innerHTML=`<h3>${esc(st.title)}</h3><p>Server: ${h} · Ubuntu 24.04</p><p>Ovu stranicu je napravio Ansible.</p>`}})}
+function cmd03(){const v=$('#naslov').value;$('#cmd03').textContent=v===DEF?'':`-e 'naslov="${v}"'`}
+$('#naslov').addEventListener('input',cmd03);
+function drift03(w){if(busy03)return;if(w==='edit'){if(!s03.web1.nginx)return;s03.web1.title='Ručno popravljeno, nemoj dirati!'}if(w==='stop'){if(!s03.web2.nginx)return;s03.web2.run=false}render03()}
+async function run03(){if(busy03)return;busy03=true;$('#run03').disabled=true;const t=$('#t03');t.innerHTML='';
+  const nas=$('#naslov').value,diff=$('#diff03').checked;const rc={};WEB.forEach(h=>rc[h]={ok:0,ch:0});const notified=[];
+  const step=(h,ch,fn)=>({fn:()=>{rc[h].ok++;if(ch){rc[h].ch++;fn&&fn();render03()}},h:`${ch?'changed':'ok'}: [${h}]`,c:ch?'changed':'ok',d:ch?240:90});
+  const v=$('#cmd03').textContent;
+  const L=[{h:esc('$ ansible-playbook 03-nginx.yml'+(diff?' --diff':'')+(v?' '+v:'')),c:'cmd'},PLAY('Web server'),TASK('Gathering Facts'),...WEB.map(h=>step(h,false))];
+  L.push(TASK('Instaliraj nginx'));WEB.forEach(h=>{const st=s03[h];L.push(step(h,!st.nginx,()=>st.nginx=true))});
+  L.push(TASK('Pokreni nginx'));WEB.forEach(h=>{const st=s03[h];L.push(step(h,!st.run,()=>st.run=true))});
+  L.push(TASK('Postavi početnu stranicu'));WEB.forEach(h=>{const st=s03[h];const ch=st.title!==nas;
+    if(ch&&diff&&st.title!==null)L.push({h:`--- before: /var/www/html/index.html\n+++ after\n`,c:'dim',d:60},{h:esc(`-  <h1>${st.title}</h1>`),c:'diffm',d:60},{h:esc(`+  <h1>${nas}</h1>`),c:'diffp',d:60});
+    L.push(step(h,ch,()=>{st.title=nas;notified.push(h)}))});
+  await out(t,L,90);
+  if(notified.length){await out(t,[HANDLER('Ponovno učitaj nginx'),...notified.map(h=>step(h,true))],90)}
+  else await out(t,[{h:'\n# handler se nije izvršio: nijedna stranica nije changed',c:'dim'}]);
+  await out(t,recap(rc),90);busy03=false;$('#run03').disabled=false}
+reset03();
+
+/* ---------- povijest izmjena: UI ---------- */
+const fmtD=d=>{const[y,m,dd]=d.split('-');return`${+dd}. ${+m}. ${y}.`};
+const izmjena=n=>n%10===1&&n%100!==11?'izmjena':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20))?'izmjene':'izmjena';
+function renderVer(){const z=VERZIJE[0],n=VERZIJE.length-1;
+  $('#verBtn').textContent=`v${z.v} · ${fmtD(z.d)}${n?` · ${n} ${izmjena(n)}`:''}`;
+  $('#verList').innerHTML=VERZIJE.map(x=>`<div class="vrow"><div class="vh">v${x.v}<span>${fmtD(x.d)}</span></div><ul>${x.sto.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>${x.slides.length?`<div class="sl">slajdovi: ${x.slides.join(', ')}</div>`:''}</div>`).join('')}
+function badge(){const x=VERZIJE.find(x=>x.slides.includes(cur+1));const b=$('#slideBadge');
+  b.classList.toggle('on',!!x);if(x)b.textContent=`● izmijenjeno u v${x.v}`}
+function toggleVer(force){$('#verPanel').classList.toggle('open',force)}
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='v'||e.key==='V')toggleVer();if(e.key==='Escape')toggleVer(false)});
+deck.addEventListener('click',e=>{if(!e.target.closest('#verPanel,#verBtn'))toggleVer(false)});
+renderVer();badge();
+const _show=show;show=function(i,all){_show(i,all);badge()};
+
+/* ---------- 10. checklist ---------- */
+document.querySelectorAll('#check li').forEach(li=>li.addEventListener('click',()=>li.classList.toggle('done')));
+</script>
+</body>
+</html>
