@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10. tjedan · Helm, Ingress, Argo CD</title>
+<style>
+:root{
+  --bg:#f6f4ef; --paper:#fffdf8; --ink:#1c2230; --muted:#5d6577; --line:#e2ddd2;
+  --accent:#0f766e; --accent-soft:#d5efec; --warn:#b45309; --warn-soft:#fdf0d8;
+  --bad:#b91c1c; --bad-soft:#fde3e3;
+  --term:#111821; --term-ink:#d7dde8; --t-ok:#4ade80; --t-ch:#fbbf24; --t-bad:#f87171; --t-dim:#7b8698; --t-hd:#93c5fd;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#2a2f3a;overflow:hidden;font-family:var(--sans);color:var(--ink)}
+.deck{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center center;background:var(--bg);box-shadow:0 10px 40px rgba(0,0,0,.35);overflow:hidden}
+.slide{position:absolute;inset:0;padding:48px 64px 56px;display:none;flex-direction:column}
+.slide.active{display:flex;animation:in .35s ease}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+h1{font-size:60px;line-height:1.05;margin:0 0 16px;letter-spacing:-.02em}
+h2{font-size:38px;margin:0 0 6px;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:20px;margin:0 0 22px}
+.eyebrow{font:600 15px var(--mono);color:var(--accent);text-transform:uppercase;letter-spacing:.12em;margin-bottom:10px}
+p,li{font-size:22px;line-height:1.45}
+code{font-family:var(--mono);font-size:.9em;background:#ece8de;padding:1px 6px;border-radius:5px}
+.row{display:flex;gap:28px;flex:1;min-height:0}
+.col{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px}
+/* fragments */
+.f{opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s}
+.f.on{opacity:1;transform:none}
+/* code */
+pre.code{margin:0;background:var(--term);color:var(--term-ink);border-radius:12px;padding:14px 0;font:15.5px/1.5 var(--mono);overflow:hidden}
+pre.code .ln{display:block;padding:0 18px;min-height:1.5em;transition:background .25s,opacity .25s;border-left:3px solid transparent}
+pre.code.dim .ln{opacity:.38}
+pre.code.dim .ln.hl{opacity:1;background:rgba(147,197,253,.12);border-left-color:#93c5fd}
+.k{color:#93c5fd}.s{color:#fca5a5}.j{color:#c4b5fd}.b{color:#fcd34d}.c{color:#7b8698;font-style:italic}.p{color:#f472b6}.sec{color:#fcd34d}.cmd{color:#86efac}
+/* terminal */
+.term{background:var(--term);color:var(--term-ink);border-radius:12px;font:14.5px/1.45 var(--mono);padding:12px 16px;overflow:auto;white-space:pre;flex:1;min-height:0}
+.term .tl.ok{color:var(--t-ok)}.term .tl.changed{color:var(--t-ch)}.term .tl.failed,.term .tl.bad{color:var(--t-bad)}
+.term .tl.hd{color:var(--t-hd)}.term .tl.dim{color:var(--t-dim)}.term .tl.cmd{color:#fff}
+.term .tl.diffm{color:#fca5a5}.term .tl.diffp{color:#86efac}.term .tl.skip{color:#38bdf8}
+.term .okc{color:var(--t-ok)}.term .chc{color:var(--t-ch)}
+.term-title{display:flex;align-items:center;gap:7px;font:13px var(--mono);color:var(--muted);margin-bottom:6px}
+.dot{width:11px;height:11px;border-radius:50%;background:#e5534b;display:inline-block}.dot+.dot{background:#e0a92f}.dot+.dot+.dot{background:#4cae4f}
+/* buttons */
+.btns{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button{font:600 16px var(--sans);border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);border-radius:9px;padding:9px 16px;cursor:pointer;transition:transform .1s,background .2s}
+button:hover{background:#efe9dc}button:active{transform:translateY(1px)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{background:#0b5d57}
+button.ghost{border-color:var(--line);color:var(--muted);font-weight:500}
+button.sel{background:var(--ink);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+.drift{border-style:dashed;border-color:var(--warn);color:var(--warn);font-weight:500;font-size:14.5px;padding:7px 12px}
+.drift:hover{background:var(--warn-soft)}
+/* cards */
+.card{background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;transition:box-shadow .3s,border-color .3s}
+.card h4{margin:0 0 6px;font:700 17px var(--mono);display:flex;justify-content:space-between;align-items:center}
+.card h4 small{font:500 12px var(--sans);color:var(--muted);background:#eee9de;border-radius:20px;padding:2px 8px}
+.card.flash{border-color:var(--t-ch);box-shadow:0 0 0 4px rgba(251,191,36,.35)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{font:12.5px var(--mono);padding:2px 7px;border-radius:5px;background:#eee9de;color:#9a9385}
+.chip.have{background:var(--accent-soft);color:var(--accent)}
+.chip.bad{background:var(--bad-soft);color:var(--bad)}
+.kv{font:13.5px var(--mono);color:var(--muted);margin-top:6px}
+.kv b{color:var(--ink);font-weight:600}.kv b.bad{color:var(--bad)}
+.status{font-size:17px;padding:10px 14px;border-radius:10px;background:#eee9de;color:var(--muted);min-height:44px;display:flex;align-items:center}
+.status.good{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.status.warn{background:var(--warn-soft);color:var(--warn);font-weight:600}
+.status.bad{background:var(--bad-soft);color:var(--bad);font-weight:600}
+/* pills */
+.pill{display:inline-block;font:700 18px var(--mono);padding:4px 12px;border-radius:8px}
+.pill.ok{background:#dcfce7;color:#15803d}.pill.ch{background:#fef3c7;color:#a16207}.pill.fail{background:#fee2e2;color:#b91c1c}
+table.t{border-collapse:collapse;width:100%;font-size:20px}
+table.t th,table.t td{padding:11px 14px;border-bottom:1.5px solid var(--line);text-align:left;vertical-align:top}
+table.t th{font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+/* title slide */
+.title-slide{justify-content:center;background:radial-gradient(circle at 85% 20%,#d5efec 0,transparent 45%),var(--bg)}
+.title-slide h1{font-size:76px}
+.hint{position:absolute;bottom:40px;left:64px;font:14px var(--mono);color:var(--muted)}
+kbd{font:600 13px var(--mono);border:1.5px solid #cfc8b9;border-bottom-width:3px;border-radius:6px;padding:1px 7px;background:var(--paper)}
+/* ssh diagram */
+.ssh{position:relative;width:1150px;height:390px;margin-top:6px}
+.ssh svg{position:absolute;inset:0}
+.node{position:absolute;transform:translate(-50%,-50%);background:var(--paper);border:2px solid var(--ink);border-radius:12px;padding:10px 16px;text-align:center;font:600 17px var(--mono);min-width:230px;transition:box-shadow .3s,background .3s}
+.node small{display:block;font:500 12.5px var(--sans);color:var(--muted);margin-top:2px}
+.node.busy{background:var(--warn-soft);box-shadow:0 0 0 5px rgba(251,191,36,.35)}
+.node.done{background:var(--accent-soft)}
+.pkt{position:absolute;transform:translate(-50%,-50%);font:600 13px var(--mono);background:#1c2230;color:#fcd34d;padding:4px 9px;border-radius:6px;transition:left .9s cubic-bezier(.5,0,.3,1),top .9s cubic-bezier(.5,0,.3,1),opacity .3s;opacity:0;white-space:nowrap}
+.pkt.ret{background:var(--accent);color:#fff}
+.steps{display:flex;gap:8px;flex-wrap:wrap}
+.step{font-size:15px;padding:6px 12px;border-radius:20px;background:#eee9de;color:var(--muted);transition:all .25s}
+.step.cur{background:var(--ink);color:#fff}
+.step.past{background:var(--accent-soft);color:var(--accent)}
+.wire{stroke:#c9c2b3;stroke-width:2.5;fill:none}
+.wire.live{stroke:var(--accent);stroke-dasharray:8 6;animation:dash 1s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-28}}
+/* inventory */
+.hostgrid{display:flex;gap:16px}
+.grp{flex:1;border:2px dashed var(--line);border-radius:14px;padding:12px;transition:border-color .3s}
+.grp h5{margin:0 0 10px;font:700 15px var(--mono);color:var(--muted)}
+.srv{background:var(--paper);border:2px solid var(--line);border-radius:10px;padding:12px;margin-top:8px;font:600 18px var(--mono);transition:all .3s;display:flex;justify-content:space-between;align-items:center}
+.srv small{font:500 12.5px var(--mono);color:var(--muted)}
+.srv.on{border-color:var(--accent);background:var(--accent-soft);transform:translateX(4px)}
+/* browser mock */
+.browser{border:1.5px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;flex:1}
+.browser .bar{background:#eee9de;font:12.5px var(--mono);color:var(--muted);padding:6px 10px;display:flex;gap:8px;align-items:center}
+.browser .bar .url{background:#fff;border-radius:5px;padding:2px 8px;flex:1}
+.browser .pg{padding:12px 14px;font-family:sans-serif;border-top:10px solid gray;height:150px;transition:all .3s}
+.browser .pg h3{margin:0 0 6px;font-size:21px}
+.browser .pg p{margin:2px 0;font-size:13px;color:#444}
+.browser .pg.err{border-top-color:#ddd;color:#888;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+.browser .pg.err b{font-size:16px;color:#555}
+input[type=text]{font:15px var(--mono);padding:8px 10px;border:1.5px solid var(--ink);border-radius:8px;width:100%;background:var(--paper)}
+label.chk{font-size:15px;white-space:nowrap;font-family:var(--mono);display:flex;align-items:center;gap:6px;color:var(--muted)}
+/* quiz */
+.quiz{display:grid;grid-template-columns:1fr 1fr;gap:16px;flex:1}
+.q{background:var(--paper);border:2px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;transition:all .25s;display:flex;flex-direction:column;gap:8px}
+.q:hover{border-color:var(--ink)}
+.q pre{margin:0;font:14.5px/1.45 var(--mono);white-space:pre-wrap}
+.q .ans{display:none;font-size:16.5px;line-height:1.4}
+.q.open .ans{display:block}
+.q.open.yes{border-color:#16a34a;background:#f0fdf4}.q.open.no{border-color:var(--bad);background:#fef2f2}
+.q .tag{font:700 14px var(--mono)}
+.q.yes .tag{color:#15803d}.q.no .tag{color:var(--bad)}
+/* checklist */
+.check li{list-style:none;font-size:19px;padding:5px 0;cursor:pointer;display:flex;gap:10px;align-items:flex-start}
+.check{padding:0;margin:0}
+.check li .box{flex:none;width:22px;height:22px;border:2px solid var(--ink);border-radius:5px;margin-top:3px;display:grid;place-items:center;font-size:15px;color:#fff;transition:background .2s}
+.check li.done .box{background:var(--accent);border-color:var(--accent)}
+.check li.done span{color:var(--muted);text-decoration:line-through}
+.big{font-size:44px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+/* chrome */
+.progress{position:absolute;top:0;left:0;height:5px;background:var(--accent);transition:width .3s;z-index:5}
+.nav{position:absolute;right:18px;bottom:14px;display:flex;gap:8px;align-items:center;z-index:5;font:13px var(--mono);color:var(--muted)}
+.nav button{padding:3px 11px;font-size:18px;border-color:var(--line)}
+.foot{position:absolute;left:64px;bottom:14px;font:13px var(--mono);color:#a39c8e;z-index:6;display:flex;align-items:center;gap:8px}
+.foot .ver{font:13px var(--mono);padding:3px 9px;border:1.5px solid var(--line);border-radius:20px;color:var(--muted);background:var(--paper)}
+.foot .ver:hover{border-color:var(--ink);color:var(--ink)}
+.badge{font:600 12px var(--mono);padding:3px 9px;border-radius:20px;background:var(--warn-soft);color:var(--warn);display:none}
+.badge.on{display:inline-block}
+.verpanel{position:absolute;left:64px;bottom:50px;width:520px;max-height:430px;overflow:auto;background:var(--paper);border:1.5px solid var(--ink);border-radius:14px;padding:16px 20px;box-shadow:0 14px 40px rgba(0,0,0,.18);z-index:7;display:none}
+.verpanel.open{display:block;animation:in .2s ease}
+.verpanel h3{margin:0 0 10px;font-size:18px}
+.vrow{border-left:3px solid var(--line);padding:2px 0 10px 14px;margin-left:4px;position:relative}
+.vrow:before{content:"";position:absolute;left:-7.5px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--paper);border:2.5px solid var(--accent)}
+.vrow:first-child:before{background:var(--accent)}
+.vrow .vh{font:600 14px var(--mono)}.vrow .vh span{color:var(--muted);font-weight:400;margin-left:8px}
+.vrow ul{margin:4px 0 0;padding-left:18px}.vrow li{font-size:15px;line-height:1.4}
+.vrow .sl{font:12px var(--mono);color:var(--warn)}
+
+/* ---- 10. tjedan ---- */
+select{font:15px var(--mono);padding:6px 9px;border:1.5px solid var(--ink);border-radius:8px;background:var(--paper)}
+.toggle{display:inline-flex;gap:6px;align-items:center;font-size:16px;margin-right:14px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;font:15px var(--mono)}
+.ctl input[type=text]{width:130px}
+.cmdline{font:14px/1.45 var(--mono);background:#ece8de;border-radius:8px;padding:8px 12px;white-space:pre-wrap}
+.term.wrap{white-space:pre-wrap}
+.chain{display:flex;align-items:center;gap:8px;margin:18px 0 8px}
+.comp{background:var(--paper);border:2px solid var(--ink);border-radius:11px;padding:10px 12px;text-align:center;font:600 15px var(--mono);min-width:120px;transition:all .3s}
+.comp small{display:block;font:500 12px var(--sans);color:var(--muted);margin-top:3px}
+.comp.on{background:var(--warn-soft);box-shadow:0 0 0 5px rgba(251,191,36,.35);border-color:var(--warn)}
+.comp.ok{background:var(--accent-soft);border-color:var(--accent)}
+.comp.fail{background:var(--bad-soft);border-color:var(--bad)}
+.comp.off{opacity:.35;border-style:dashed}
+.arr{font:700 22px var(--mono);color:var(--muted)}
+.pods{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start;min-height:56px}
+.pod{border:2px solid var(--line);border-radius:10px;padding:6px 9px;background:var(--paper);font:600 12px var(--mono);transition:all .3s}
+.pod small{display:block;font:500 11px var(--mono);color:var(--muted)}
+.pod.Running{border-color:var(--accent);background:var(--accent-soft)}
+.pod.ContainerCreating{border-style:dashed}
+.pod.Terminating{opacity:.45;border-color:var(--bad);background:var(--bad-soft)}
+.gcol{background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.gcol h4{margin:0;font:700 14px var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);display:flex;justify-content:space-between}
+.gcol button{font-size:13.5px;padding:6px 10px;text-align:left}
+.commit{font:12.5px/1.35 var(--mono);padding:4px 7px;border-radius:6px;border-left:3px solid var(--line)}
+.commit b{color:var(--accent)}
+.commit.head{background:#ece8de;border-left-color:var(--ink)}
+.commit.seen{border-left-color:var(--accent)}
+.st{font:700 15px var(--mono);padding:6px 10px;border-radius:8px;text-align:center}
+.st.Synced,.st.Healthy{background:var(--accent-soft);color:var(--accent)}
+.st.OutOfSync{background:var(--warn-soft);color:var(--warn)}
+.st.Progressing{background:#dbeafe;color:#1d4ed8}
+.st.Degraded{background:var(--bad-soft);color:var(--bad)}
+.log{font:12.5px/1.45 var(--mono);background:var(--term);color:var(--term-ink);border-radius:10px;padding:8px 12px;overflow:auto;white-space:pre-wrap}
+.log .w{color:var(--t-ch)}.log .g{color:var(--t-ok)}.log .r{color:var(--t-bad)}.log .h{color:var(--t-hd)}
+.mini{font:12px var(--mono);color:var(--muted)}
+.hist td,.hist th{padding:6px 10px!important;font-size:14.5px!important;font-family:var(--mono)}
+.hist tr.dep td{background:var(--accent-soft)}
+.note{font-size:16.5px;line-height:1.45}
+#tpl,#hOut{font-size:12.5px;line-height:1.4}
+#tpl{white-space:pre-wrap}#hOut{font-size:12px;line-height:1.25}#tpl .ln{padding-left:18px}
+#app{font-size:13px;line-height:1.38}
+.ctl input[type=text]{width:110px}
+.cmdline{font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="deck" id="deck">
+<div class="progress" id="progress"></div>
+
+<!-- 1. NASLOV -->
+<section class="slide title-slide">
+  <div class="eyebrow">Praktikum · 10. tjedan</div>
+  <h1>Kubernetes II:<br>Helm, Ingress, Argo CD</h1>
+  <p class="sub" style="font-size:24px;max-width:860px">Prošli tjedan: <code>kubectl apply</code> s tvog laptopa. Danas: <strong>commit u git</strong>, a cluster se sam uskladi.</p>
+  <div class="hint"><kbd>→</kbd> <kbd>Space</kbd> naprijed · <kbd>←</kbd> natrag · <kbd>V</kbd> povijest izmjena · gumbi na slajdovima su interaktivni</div>
+</section>
+
+<!-- 2. HELM TEMPLATE -->
+<section class="slide">
+  <div class="eyebrow">Helm · predložak + vrijednosti</div>
+  <h2>Isti chart, različita okruženja</h2>
+  <div class="row" style="margin-top:12px">
+    <div class="col" style="flex:.95">
+      <div class="mini">helm/shortener/templates/api.yaml (skraćeno)</div>
+      <pre class="code" id="tpl" data-lang="yaml">apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-api
+spec:
+  replicas: {{ .Values.api.replicaCount }}
+  template:
+    spec:
+      containers:
+        - name: api
+          image: "{{ .Values.api.image.repository }}:{{ .Values.api.image.tag }}"
+          envFrom:
+            - secretRef:
+                name: {{ .Values.existingSecret }}
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}</pre>
+    </div>
+    <div class="col" style="flex:1.05">
+      <div class="ctl">
+        <label>release <input type="text" id="hRel" value="shortener" oninput="hRender()" spellcheck="false"></label>
+        <label>-f <select id="hEnv" onchange="hRender()"><option value="">(samo values.yaml)</option><option value="dev" selected>values-dev.yaml</option><option value="prod">values-prod.yaml</option></select></label>
+        <label>--set api.replicaCount= <select id="hRep" onchange="hRender()"><option value="">—</option><option>1</option><option>4</option><option>6</option></select></label>
+        <label class="toggle"><input type="checkbox" id="hIng" checked onchange="hRender()"> ingress.enabled</label>
+      </div>
+      <div class="cmdline" id="hCmd"></div>
+      <pre class="code" id="hOut" data-lang="yaml" style="flex:1"></pre>
+    </div>
+  </div>
+</section>
+
+<!-- 3. HELM RELEASE -->
+<section class="slide">
+  <div class="eyebrow">Helm · release</div>
+  <h2>install, upgrade, rollback</h2>
+  <p class="sub">Helm pamti svaku verziju releasea. Rollback je samo nova revizija sa starim vrijednostima.</p>
+  <div class="row">
+    <div class="col" style="flex:1.15">
+      <div class="btns" id="relBtns"></div>
+      <table class="t hist"><thead><tr><th>REV</th><th>STATUS</th><th>DESCRIPTION</th><th>replicas</th><th>tag</th></tr></thead><tbody id="relHist"></tbody></table>
+    </div>
+    <div class="col" style="flex:.85">
+      <div class="term wrap" id="tRel"></div>
+      <div class="mini">namespace helmtest · deploy/demo-api</div>
+      <div class="pods" id="relPods"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. INGRESS -->
+<section class="slide">
+  <div class="eyebrow">Ingress · Traefik</div>
+  <h2>Kako <code style="font-size:30px">curl localhost</code> stigne do poda?</h2>
+  <div class="chain" id="chain">
+    <div class="comp" id="c-curl">💻 curl<small>localhost:80</small></div><span class="arr">→</span>
+    <div class="comp" id="c-node">kind node<small>hostPort 80</small></div><span class="arr">→</span>
+    <div class="comp" id="c-traefik">Traefik<small>ingress controller</small></div><span class="arr">→</span>
+    <div class="comp" id="c-ing">Ingress<small>pravilo: / → api</small></div><span class="arr">→</span>
+    <div class="comp" id="c-svc">Service<small>shortener-api</small></div><span class="arr">→</span>
+    <div class="comp" id="c-pods">podovi<small>Ready?</small></div>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div class="col">
+      <div>
+        <label class="toggle"><input type="checkbox" id="iTr" checked onchange="iUpd()"> Traefik instaliran <code>make ingress-up</code></label><br>
+        <label class="toggle"><input type="checkbox" id="iIng" checked onchange="iUpd()"> Ingress postoji <code>ingress.enabled: true</code></label><br>
+        <label class="toggle"><input type="checkbox" id="iRdy" checked onchange="iUpd()"> podovi Ready</label>
+      </div>
+      <div class="btns"><button class="primary" id="iBtn" onclick="iCurl()">curl localhost/health</button></div>
+      <div class="card note">Ingress je samo <b>pravilo</b> (YAML). Promet zaprima <b>ingress controller</b>, kod nas Traefik. Bez njega Ingress ne radi ništa. (ingress-nginx se više ne održava, zato Traefik.)</div>
+    </div>
+    <div class="col">
+      <div class="term wrap" id="tIng"></div>
+      <div class="status" id="iSt"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. GITOPS -->
+<section class="slide">
+  <div class="eyebrow">Simulator · GitOps s Argo CD-om</div>
+  <h2>Git je izvor istine</h2>
+  <div class="row" style="gap:12px;margin-top:8px">
+    <div class="gcol" style="flex:1.05">
+      <h4>git · main <span id="gHead"></span></h4>
+      <button onclick="gCommitRep()" id="gRepBtn"></button>
+      <button onclick="gCommitTag()" id="gTagBtn"></button>
+      <button onclick="gRevert()">git revert HEAD + push</button>
+      <div id="gLog" style="display:flex;flex-direction:column;gap:4px;overflow:hidden"></div>
+    </div>
+    <div class="gcol" style="flex:.7">
+      <h4>GHCR</h4>
+      <button onclick="gCI()">CI: build + push imagea</button>
+      <div id="gReg" style="display:flex;flex-direction:column;gap:3px"></div>
+    </div>
+    <div class="gcol" style="flex:.95">
+      <h4>Argo CD <span id="gPoll" style="text-transform:none;letter-spacing:0"></span></h4>
+      <div class="st" id="gSync"></div>
+      <div class="st" id="gHealth"></div>
+      <div class="mini" id="gRev"></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><button onclick="gPollNow('Refresh')">Refresh</button><button onclick="gSyncNow()">Sync</button></div>
+      <label class="toggle" style="font-size:14px"><input type="checkbox" id="gHeal" checked onchange="gL(this.checked?'selfHeal: true':'selfHeal: false','h')"> selfHeal</label>
+    </div>
+    <div class="gcol" style="flex:1.1">
+      <h4>cluster · shortener</h4>
+      <div class="mini" id="gDep"></div>
+      <div class="pods" id="gPods"></div>
+      <button class="drift" onclick="gDrift()">kubectl scale --replicas=1</button>
+      <div class="log" id="gLogEl" style="flex:1;min-height:0"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. APPLICATION -->
+<section class="slide">
+  <div class="eyebrow">argocd/application.yaml</div>
+  <h2>Application: što, gdje, kako</h2>
+  <div class="row" style="margin-top:12px">
+    <div class="col" style="flex:1.1">
+      <pre class="code" id="app" data-lang="yaml">apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: shortener
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/FIPU-PRAKTIKUM/praktikum-demo-app.git
+    targetRevision: main
+    path: helm/shortener
+    helm:
+      valueFiles:
+        - values-dev.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: shortener
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true</pre>
+    </div>
+    <div class="col" style="flex:.9;gap:10px">
+      <div class="card f note" data-target="app" data-hl="2-4"><b>Application</b> je CRD: novi tip objekta koji je donio Argo CD. Živi u namespaceu <code>argocd</code>.</div>
+      <div class="card f note" data-target="app" data-hl="7-13"><b>ŠTO:</b> chart iz gita, grana <code>main</code>, s <code>values-dev.yaml</code>. Za privatni repo Argo treba token (fine-grained PAT, Contents: read).</div>
+      <div class="card f note" data-target="app" data-hl="14-16"><b>GDJE:</b> ovaj cluster, namespace <code>shortener</code>. Secret za bazu mora biti tamo <b>prije</b> synca.</div>
+      <div class="card f note" data-target="app" data-hl="17-20"><b>KAKO:</b> sam sinkronizira. <code>prune</code> briše što je maknuto iz gita, <code>selfHeal</code> vraća ručne izmjene.</div>
+      <div class="card f note" data-target="app" data-hl="21-22">Namespace napravi sam ako ne postoji.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 7. KVIZ -->
+<section class="slide">
+  <div class="eyebrow">Provjeri se</div>
+  <h2>Točno ili ne?</h2>
+  <p class="sub">Klikni karticu za odgovor.</p>
+  <div class="quiz">
+    <div class="q no" onclick="this.classList.toggle('open')"><pre>CI je objavio novi image u GHCR.
+# Argo CD ga odmah deploya.</pre><div class="ans"><span class="tag">✗ NE</span> · Argo gleda <b>git</b>, ne registry. Novi image ide u cluster tek kad commitaš novi <code>image.tag</code> u values.</div></div>
+    <div class="q no" onclick="this.classList.toggle('open')"><pre>kubectl -n shortener scale deploy/shortener-api --replicas=5
+# i tako ostane</pre><div class="ans"><span class="tag">✗ NE</span> · uz <code>selfHeal: true</code> Argo to vidi kao drift i vrati na broj iz gita.</div></div>
+    <div class="q yes" onclick="this.classList.toggle('open')"><pre>git revert HEAD && git push
+# = rollback u GitOpsu</pre><div class="ans"><span class="tag">✓ DA</span> · povijest ostaje u gitu, a Argo deploya staro stanje kao novi commit.</div></div>
+    <div class="q no" onclick="this.classList.toggle('open')"><pre># values-dev.yaml
+postgresPassword: promijeni-me</pre><div class="ans"><span class="tag">✗ NE</span> · values su u gitu. Lozinka ide u Secret (<code>make k8s-secret NS=shortener</code>), chart ga samo referencira: <code>existingSecret</code>.</div></div>
+  </div>
+</section>
+
+<!-- 8. LAB -->
+<section class="slide">
+  <div class="eyebrow">Zadatak lab-10</div>
+  <h2>Što predaješ</h2>
+  <div class="row" style="margin-top:14px">
+    <div class="col">
+      <ul class="check" id="check">
+        <li><div class="box">✓</div><span><code>helm/&lt;chart&gt;/</code> iz tvojih <code>k8s/</code> manifesta, <code>helm lint</code> prolazi</span></li>
+        <li><div class="box">✓</div><span><code>values-dev.yaml</code> i <code>values-prod.yaml</code> koji se stvarno razlikuju</span></li>
+        <li><div class="box">✓</div><span>Ingress: aplikacija na <code>http://localhost</code></span></li>
+        <li><div class="box">✓</div><span>lozinka nije u chartu: <code>existingSecret</code></span></li>
+        <li><div class="box">✓</div><span><code>argocd/application.yaml</code> na <b>tvoj</b> repo, <code>automated</code></span></li>
+        <li><div class="box">✓</div><span>Argo: <b>Synced</b> i <b>Healthy</b> (screenshot)</span></li>
+        <li><div class="box">✓</div><span>GitOps petlja: commit mijenja values → cluster slijedi</span></li>
+        <li><div class="box">✓</div><span>drift: <code>kubectl scale</code> → Argo vraća</span></li>
+      </ul>
+    </div>
+    <div class="col" style="justify-content:center;flex:.8">
+      <div class="big">Promjena = commit.</div>
+      <div class="big" style="color:var(--accent)">Rollback = git revert.</div>
+      <p style="color:var(--muted);font-size:19px;margin-top:18px">Rok: početak sljedećeg termina (računa se otvaranje PR-a).<br>Cijela lekcija: <code>docs/week-10-helm-argocd.md</code></p>
+    </div>
+  </div>
+</section>
+
+<div class="foot">Praktikum · 10. tjedan · Helm, Ingress, Argo CD · <button class="ver" id="verBtn" onclick="toggleVer()"></button><span class="badge" id="slideBadge"></span></div>
+<div class="verpanel" id="verPanel"><h3>Povijest izmjena</h3><div id="verList"></div></div>
+<div class="nav"><button onclick="prev()" aria-label="Natrag">‹</button><span id="count"></span><button onclick="next()" aria-label="Naprijed">›</button></div>
+</div>
+
+<script>
+const VERZIJE=[
+  {v:'1.0',d:'2026-12-04',sto:['Prva verzija: 8 slajdova','Helm template uživo (dev/prod, --set), release povijest i rollback','Put zahtjeva kroz Ingress s pravim greškama','GitOps simulator: commit, CI, drift, selfHeal, revert'],slides:[]},
+];
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------- syntax highlighting ---------- */
+function splitComment(l){let q=null;for(let i=0;i<l.length;i++){const c=l[i];if(q){if(c===q)q=null;continue}if(c==='"'||c==="'"){q=c;continue}if(c==='#'&&(i===0||l[i-1]===' '))return[l.slice(0,i),l.slice(i)]}return[l,'']}
+function hlVal(s){return esc(s).replace(/("[^"]*")|(\{\{.*?\}\})|\b(true|false|present|absent|directory|link|started|reloaded)\b/g,(m,str,jin,kw)=>str?`<span class="s">${str}</span>`:jin?`<span class="j">${jin}</span>`:`<span class="b">${kw}</span>`)}
+const HL={
+  yaml(l){const[code,com]=splitComment(l);const m=code.match(/^(\s*)(-\s+)?([A-Za-z_][\w.\-]*)(:)(.*)$/);let o;
+    if(m)o=esc(m[1])+(m[2]?`<span class="p">-</span>`+m[2].slice(1):'')+`<span class="k">${m[3]}</span>:`+hlVal(m[5]);
+    else o=hlVal(code).replace(/^(\s*)-/,'$1<span class="p">-</span>');
+    return o+(com?`<span class="c">${esc(com)}</span>`:'')},
+  bash(l){const[code,com]=splitComment(l);const o=esc(code).replace(/^(\s*)(\S+)/,'$1<span class="cmd">$2</span>');return(l.startsWith('#!')?`<span class="c">${esc(l)}</span>`:o+(com?`<span class="c">${esc(com)}</span>`:''))},
+  ini(l){if(/^\s*\[/.test(l))return`<span class="sec">${esc(l)}</span>`;return esc(l).replace(/([\w]+)=/g,'<span class="k">$1</span>=')}
+};
+document.querySelectorAll('pre.code').forEach(p=>{const f=HL[p.dataset.lang]||esc;p.innerHTML=p.textContent.split('\n').map(l=>`<span class="ln">${f(l)||' '}</span>`).join('')});
+function setHL(pre,spec){const lines=pre.querySelectorAll('.ln');lines.forEach(l=>l.classList.remove('hl'));if(!spec){pre.classList.remove('dim');return}
+  pre.classList.add('dim');spec.split(',').forEach(part=>{const[a,b]=part.split('-').map(Number);for(let i=a;i<=(isNaN(b)?a:b);i++)lines[i]&&lines[i].classList.add('hl')})}
+
+/* ---------- deck engine ---------- */
+const deck=$('#deck'),slides=[...document.querySelectorAll('.slide')];let cur=0;
+function fit(){const s=Math.min(innerWidth/1280,innerHeight/720);deck.style.transform=`translate(-50%,-50%) scale(${s})`}
+addEventListener('resize',fit);fit();
+const frags=i=>[...slides[i].querySelectorAll('.f')];
+function updateHL(i){const pres=new Set(frags(i).filter(f=>f.dataset.target).map(f=>f.dataset.target));
+  pres.forEach(id=>{const shown=frags(i).filter(f=>f.dataset.target===id&&f.classList.contains('on'));setHL(document.getElementById(id),shown.length?shown.at(-1).dataset.hl:null)})}
+function show(i,all){cur=Math.max(0,Math.min(slides.length-1,i));slides.forEach((s,k)=>s.classList.toggle('active',k===cur));
+  frags(cur).forEach(f=>f.classList.toggle('on',!!all));updateHL(cur);
+  $('#progress').style.width=((cur+1)/slides.length*100)+'%';$('#count').textContent=`${cur+1} / ${slides.length}`;
+  try{history.replaceState(null,'','#'+(cur+1))}catch(e){}}
+function next(){const h=frags(cur).find(f=>!f.classList.contains('on'));if(h){h.classList.add('on');updateHL(cur)}else if(cur<slides.length-1)show(cur+1,false)}
+function prev(){const on=frags(cur).filter(f=>f.classList.contains('on'));if(on.length){on.at(-1).classList.remove('on');updateHL(cur)}else if(cur>0)show(cur-1,true)}
+addEventListener('keydown',e=>{const t=e.target.tagName;if(t==='INPUT'||t==='TEXTAREA')return;
+  if(['ArrowRight','PageDown'].includes(e.key)||(e.key===' '&&t!=='BUTTON')){e.preventDefault();next()}
+  else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();prev()}
+  else if(e.key==='Home')show(0);else if(e.key==='End')show(slides.length-1,true)});
+let tx=null;addEventListener('touchstart',e=>tx=e.touches[0].clientX,{passive:true});
+addEventListener('touchend',e=>{if(tx===null)return;const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>60)(d<0?next:prev)();tx=null});
+show((parseInt(location.hash.slice(1))||1)-1,false);
+
+/* ---------- terminal ---------- */
+async function out(term,lines,delay=55){for(const l of lines){if(l.fn)l.fn();if(l.h!==undefined){const d=document.createElement('div');d.className='tl '+(l.c||'');d.innerHTML=l.h;term.appendChild(d);term.scrollTop=term.scrollHeight}await sleep(l.d??delay)}}
+
+
+function setCode(pre,lang,text){const f=HL[lang]||esc;pre.innerHTML=text.split('\n').map(l=>`<span class="ln">${f(l)||' '}</span>`).join('')}
+const rnd=n=>Math.random().toString(36).slice(2,2+n);
+const hex=()=>[...Array(7)].map(()=>'0123456789abcdef'[Math.random()*16|0]).join('');
+const visible=i=>slides[i].classList.contains('active');
+
+/* ---------- 2. helm template ---------- */
+const VAL={
+  base:{rep:2,tag:'bfa079d4ee815df90c0d91c42c4d1254aefc34b4',req:'{ cpu: 50m, memory: 96Mi }',lim:'{ memory: 256Mi }',host:''},
+  dev:{rep:2},
+  prod:{rep:3,req:'{ cpu: 200m, memory: 192Mi }',lim:'{ memory: 512Mi }',host:'shortener.example.com'},
+};
+function hRender(){const env=$('#hEnv').value,rel=$('#hRel').value.trim()||'shortener',set=$('#hRep').value,ing=$('#hIng').checked;
+  const v={...VAL.base,...(env?VAL[env]:{})};if(set)v.rep=+set;
+  $('#hCmd').textContent=`$ helm template ${rel} helm/shortener${env?` -f helm/shortener/values-${env}.yaml`:''}${set?` --set api.replicaCount=${set}`:''}${ing?'':' --set ingress.enabled=false'}`;
+  let y=`kind: Deployment
+metadata: { name: ${rel}-api }
+spec:
+  replicas: ${v.rep}
+  template:
+    spec:
+      containers:
+        - image: "ghcr.io/fipu-praktikum/praktikum-demo-app:${v.tag.slice(0,7)}…"
+          envFrom: [{ secretRef: { name: shortener-db } }]
+          resources:
+            requests: ${v.req}
+            limits: ${v.lim}`;
+  if(ing)y+=`
+---
+kind: Ingress
+metadata: { name: ${rel} }
+spec:
+  ingressClassName: traefik
+  rules:
+    - http: { paths: [{ path: /, backend: … ${rel}-api }] }${v.host?`
+      host: ${v.host}`:''}`;
+  setCode($('#hOut'),'yaml',y);
+  const changed=[];if(v.rep!==2)changed.push(3);if(env==='prod')changed.push(10,11);if(rel!=='shortener')changed.push(1,ing?14:1,ing?18:1);if(ing&&v.host)changed.push(19);
+  setHL($('#hOut'),changed.length?changed.join(','):null);if(!changed.length)$('#hOut').classList.remove('dim')}
+hRender();
+
+/* ---------- 3. helm release ---------- */
+let rel={hist:[],pods:[]};
+const relCur=()=>rel.hist.find(h=>h.st==='deployed');
+function relRender(){
+  $('#relHist').innerHTML=rel.hist.length?rel.hist.map(h=>`<tr class="${h.st==='deployed'?'dep':''}"><td>${h.rev}</td><td>${h.st}</td><td>${h.d}</td><td>${h.rep}</td><td>${h.tag}</td></tr>`).join(''):'<tr><td colspan="5" style="color:var(--muted)">Error: release: not found</td></tr>';
+  const c=relCur(),last=rel.hist.at(-1);
+  $('#relBtns').innerHTML=!c?`<button class="primary" onclick="relDo('install')">helm install demo</button>`:
+    `<button onclick="relDo('rep')">upgrade --set api.replicaCount=${c.rep===3?2:3}</button><button onclick="relDo('tag')">upgrade --set api.image.tag=${c.tag==='bfa079d'?'e6f6370':'bfa079d'}</button>`+
+    (rel.hist.length>1?`<button onclick="relDo('rb')">rollback demo ${last.rev-1}</button>`:'')+`<button class="drift" onclick="relDo('un')">uninstall</button>`;
+  $('#relPods').innerHTML=rel.pods.map(p=>`<div class="pod ${p.st}">demo-api-…-${p.id}<small>${p.st} · ${p.tag}</small></div>`).join('')}
+function relApply(rep,tag){const old=rel.pods.filter(p=>p.st!=='Terminating');
+  if(tag===null){old.forEach(p=>p.st='Terminating');setTimeout(()=>{rel.pods=[];relRender()},900);return}
+  const keep=old.filter(p=>p.tag===tag).slice(0,rep),drop=old.filter(p=>!keep.includes(p));
+  drop.forEach(p=>p.st='Terminating');setTimeout(()=>{rel.pods=rel.pods.filter(p=>!drop.includes(p));relRender()},900);
+  for(let i=keep.length;i<rep;i++){const p={id:rnd(5),st:'ContainerCreating',tag};rel.pods.push(p);setTimeout(()=>{p.st='Running';relRender()},1100+i*150)}}
+function relDo(a){const c=relCur(),t=$('#tRel');let rep=c?c.rep:2,tag=c?c.tag:'bfa079d',d,cmd;
+  if(a==='install'){d='Install complete';cmd='$ helm install demo helm/shortener -n helmtest -f values-dev.yaml'}
+  if(a==='rep'){rep=rep===3?2:3;d='Upgrade complete';cmd=`$ helm upgrade demo helm/shortener -n helmtest --set api.replicaCount=${rep}`}
+  if(a==='tag'){tag=tag==='bfa079d'?'e6f6370':'bfa079d';d='Upgrade complete';cmd=`$ helm upgrade demo … --set api.image.tag=${tag}…`}
+  if(a==='rb'){const n=rel.hist.at(-1).rev-1,o=rel.hist.find(h=>h.rev===n);rep=o.rep;tag=o.tag;d=`Rollback to ${n}`;cmd=`$ helm rollback demo ${n} -n helmtest`}
+  if(a==='un'){t.innerHTML='';out(t,[{h:'$ helm uninstall demo -n helmtest',c:'cmd'},{h:'release "demo" uninstalled',c:'ok'},{h:'# povijest je obrisana s releaseom',c:'dim'}]);rel.hist=[];relApply(0,null);relRender();return}
+  rel.hist.forEach(h=>{if(h.st==='deployed')h.st='superseded'});
+  const rev=(rel.hist.at(-1)?.rev||0)+1;rel.hist.push({rev,st:'deployed',d,rep,tag});
+  t.innerHTML='';out(t,[{h:esc(cmd),c:'cmd'},{h:`Release "demo" ${a==='install'?'has been installed':a==='rb'?'rollback was a success! Happy Helming!':'has been upgraded. Happy Helming!'}`,c:'ok'},...(a==='rb'?[]:[{h:`REVISION: ${rev}`},{h:'STATUS: deployed'}])],70);
+  relApply(rep,tag);relRender()}
+relRender();
+
+/* ---------- 4. ingress ---------- */
+const CH=['c-curl','c-node','c-traefik','c-ing','c-svc','c-pods'];let iBusy=false,iN=0;
+function iUpd(){const tr=$('#iTr').checked,ing=$('#iIng').checked,rd=$('#iRdy').checked;
+  CH.forEach(id=>document.getElementById(id).className='comp');
+  if(!tr)$('#c-traefik').classList.add('off');if(!ing)$('#c-ing').classList.add('off');
+  $('#c-pods').querySelector('small').textContent=rd?'2/2 Ready':'0/2 Ready';
+  const s=$('#iSt');s.className='status';s.innerHTML='<span>Pošalji zahtjev.</span>'}
+async function iCurl(){if(iBusy)return;iBusy=true;iUpd();const tr=$('#iTr').checked,ing=$('#iIng').checked,rd=$('#iRdy').checked;
+  const stop=!tr?2:!ing?3:!rd?5:6;
+  for(let k=0;k<CH.length;k++){const el=document.getElementById(CH[k]);
+    if(k===stop){el.classList.add('fail');break}el.classList.add('on');await sleep(260);el.classList.remove('on');el.classList.add('ok')}
+  const t=$('#tIng'),s=$('#iSt');iN++;
+  const L=[{h:'$ curl localhost/health',c:'cmd'}];
+  if(!tr){L.push({h:"curl: (7) Failed to connect to localhost port 80: Couldn't connect to server",c:'bad'});s.className='status bad';s.innerHTML='<span>Nitko ne sluša na portu 80: nema ingress controllera.</span>'}
+  else if(!ing){L.push({h:'404 page not found',c:'bad'});s.className='status warn';s.innerHTML='<span>Traefik radi, ali nema pravila (Ingressa) za ovaj zahtjev.</span>'}
+  else if(!rd){L.push({h:'no available server',c:'bad'});s.className='status warn';s.innerHTML='<span>Pravilo postoji, ali Service nema nijedan Ready pod.</span>'}
+  else{L.push({h:esc(`{"status":"ok","host":"shortener-api-7c9f8d6b5-${iN%2?'x2k8p':'m4q7z'}"}`),c:'ok'});s.className='status good';s.innerHTML='<span>Radi. Ponovi par puta: host se mijenja.</span>'}
+  await out(t,[{h:'',d:5},...L],80);iBusy=false}
+iUpd();
+
+/* ---------- 5. gitops ---------- */
+const g={commits:[],reg:['bfa079d'],seen:null,live:{rep:2,tag:'bfa079d'},pods:[],next:10,heal:true};
+const POLL=10;
+function gL(t,c=''){const l=$('#gLogEl');l.innerHTML+=`<span class="${c}">${esc(t)}</span>\n`;l.scrollTop=l.scrollHeight}
+const head=()=>g.commits[0];
+function gCommit(msg,rep,tag,extra){g.commits.unshift({sha:hex(),msg,rep,tag,...extra});gL(`git push: ${head().sha} ${msg}`,'h');gRender()}
+function gCommitRep(){const h=head();gCommit(`feat: ${h.rep===3?2:3} replike u dev`,h.rep===3?2:3,h.tag)}
+function gCommitTag(){const h=head(),t=g.reg[0];if(t===h.tag)return;gCommit(`deploy: image ${t}`,h.rep,t)}
+function gRevert(){if(g.commits.length<2)return;const h=head(),p=g.commits[1];gCommit(`Revert "${h.msg}"`,p.rep,p.tag)}
+function gCI(){const t=hex();g.reg.unshift(t);gL(`CI: ghcr.io/…/praktikum-demo-app:${t} objavljen`,'h');gL('  Argo CD ne gleda GHCR: u clusteru se ništa ne mijenja','w');gRender()}
+function gPollNow(why){g.next=POLL;const h=head();if(g.seen!==h.sha){gL(`${why}: nova revizija ${h.sha} na main`,'w');g.seen=h.sha;gReconcile()}else gL(`${why}: git nepromijenjen`);gRender()}
+const desired=()=>g.commits.find(c=>c.sha===g.seen);
+function outOfSync(){const d=desired();return d.rep!==g.live.rep||d.tag!==g.live.tag}
+function gSyncNow(){const d=desired();if(!outOfSync()){gL('Sync: već je usklađeno');return}g.live={rep:d.rep,tag:d.tag};gL(`Sync → replicas ${d.rep}, image ${d.tag}`,'g');gRender()}
+function gReconcile(){if(outOfSync()){gL('automated sync: OutOfSync → sinkroniziram','w');gSyncNow()}}
+function gDrift(){g.live.rep=1;gL('$ kubectl -n shortener scale deploy/shortener-api --replicas=1','r');gRender();
+  setTimeout(()=>{if($('#gHeal').checked){gL('selfHeal: live stanje ≠ git → vraćam','w');gSyncNow()}else gL('drift ostaje: OutOfSync dok netko ne pritisne Sync','w');gRender()},1800)}
+function gPods(){const alive=g.pods.filter(p=>p.st!=='Terminating'),cur=alive.filter(p=>p.tag===g.live.tag),old=alive.filter(p=>p.tag!==g.live.tag);
+  if(cur.length<g.live.rep&&alive.length<g.live.rep+1){const p={id:rnd(5),st:'ContainerCreating',tag:g.live.tag};g.pods.push(p);setTimeout(()=>{p.st='Running';gRender()},1200)}
+  else if(old.length&&cur.every(p=>p.st==='Running')){const p=old[0];p.st='Terminating';setTimeout(()=>{g.pods=g.pods.filter(x=>x!==p);gRender()},800)}
+  else if(cur.length>g.live.rep){const p=cur.at(-1);p.st='Terminating';setTimeout(()=>{g.pods=g.pods.filter(x=>x!==p);gRender()},800)}}
+function gRender(){const h=head(),sync=outOfSync(),alive=g.pods.filter(p=>p.st!=='Terminating');
+  const healthy=alive.length===g.live.rep&&alive.every(p=>p.st==='Running'&&p.tag===g.live.tag);
+  $('#gHead').textContent=h.sha;
+  $('#gLog').innerHTML=g.commits.slice(0,5).map((c,i)=>`<div class="commit ${i===0?'head':''} ${c.sha===g.seen?'seen':''}"><b>${c.sha}</b> ${esc(c.msg)}<br><span class="mini">replicaCount ${c.rep} · tag ${c.tag}</span></div>`).join('');
+  $('#gRepBtn').textContent=`commit + push: replicaCount ${h.rep===3?2:3}`;
+  $('#gTagBtn').textContent=g.reg[0]===h.tag?'commit: image.tag (nema novog)':`commit + push: image.tag ${g.reg[0]}`;$('#gTagBtn').disabled=g.reg[0]===h.tag;
+  $('#gReg').innerHTML=g.reg.slice(0,5).map(t=>`<div class="commit ${t===g.live.tag?'seen':''}">:${t}${t===g.live.tag?' ← u clusteru':''}</div>`).join('');
+  $('#gSync').className='st '+(sync?'OutOfSync':'Synced');$('#gSync').textContent=sync?'OutOfSync':'Synced';
+  $('#gHealth').className='st '+(healthy?'Healthy':'Progressing');$('#gHealth').textContent=healthy?'Healthy':'Progressing';
+  $('#gRev').innerHTML=`prati: main · zadnje viđeno: <b>${g.seen}</b>${g.seen!==h.sha?' <span style="color:var(--warn)">(git je ispred)</span>':''}`;
+  $('#gPoll').textContent=`provjera za ${g.next}s`;
+  $('#gDep').textContent=`deploy/shortener-api · replicas ${g.live.rep} · :${g.live.tag}`;
+  $('#gPods').innerHTML=g.pods.map(p=>`<div class="pod ${p.st}">api-…-${p.id}<small>${p.st} · ${p.tag}</small></div>`).join('')}
+g.commits=[{sha:hex(),msg:'feat(helm): chart + Argo CD',rep:2,tag:'bfa079d'}];g.seen=head().sha;
+g.pods=[{id:rnd(5),st:'Running',tag:'bfa079d'},{id:rnd(5),st:'Running',tag:'bfa079d'}];
+gL(`Argo CD: polling gita svakih ${POLL} s (u pravom clusteru 60 s, argocd-values.yaml)`);
+setInterval(()=>{if(!visible(4))return;gPods();g.next--;if(g.next<=0)gPollNow('poll');gRender()},1000);
+gRender();
+
+/* ---------- povijest izmjena: UI ---------- */
+const fmtD=d=>{const[y,m,dd]=d.split('-');return`${+dd}. ${+m}. ${y}.`};
+const izmjena=n=>n%10===1&&n%100!==11?'izmjena':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20))?'izmjene':'izmjena';
+function renderVer(){const z=VERZIJE[0],n=VERZIJE.length-1;
+  $('#verBtn').textContent=`v${z.v} · ${fmtD(z.d)}${n?` · ${n} ${izmjena(n)}`:''}`;
+  $('#verList').innerHTML=VERZIJE.map(x=>`<div class="vrow"><div class="vh">v${x.v}<span>${fmtD(x.d)}</span></div><ul>${x.sto.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>${x.slides.length?`<div class="sl">slajdovi: ${x.slides.join(', ')}</div>`:''}</div>`).join('')}
+function badge(){const x=VERZIJE.find(x=>x.slides.includes(cur+1));const b=$('#slideBadge');
+  b.classList.toggle('on',!!x);if(x)b.textContent=`● izmijenjeno u v${x.v}`}
+function toggleVer(force){$('#verPanel').classList.toggle('open',force)}
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='v'||e.key==='V')toggleVer();if(e.key==='Escape')toggleVer(false)});
+deck.addEventListener('click',e=>{if(!e.target.closest('#verPanel,#verBtn'))toggleVer(false)});
+renderVer();badge();
+const _show=show;show=function(i,all){_show(i,all);badge()};
+
+/* ---------- checklist ---------- */
+document.querySelectorAll('#check li').forEach(li=>li.addEventListener('click',()=>li.classList.toggle('done')));
+
+</script>
+</body>
+</html>

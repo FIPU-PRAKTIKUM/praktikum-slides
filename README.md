@@ -8,6 +8,8 @@ Svaki tjedan je jedna samostalna HTML datoteka, bez vanjskih biblioteka i bez bu
 | Tjedan | Slajdovi |
 | --- | --- |
 | 8 | [Configuration management: Ansible](https://fipu-praktikum.github.io/praktikum-slides/week-08/) |
+| 9 | [Kubernetes I: od Composea do clustera](https://fipu-praktikum.github.io/praktikum-slides/week-09/) |
+| 10 | [Kubernetes II: Helm, Ingress, Argo CD](https://fipu-praktikum.github.io/praktikum-slides/week-10/) |
 
 ## Kretanje
 

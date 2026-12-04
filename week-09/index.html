@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>9. tjedan · Kubernetes</title>
+<style>
+:root{
+  --bg:#f6f4ef; --paper:#fffdf8; --ink:#1c2230; --muted:#5d6577; --line:#e2ddd2;
+  --accent:#0f766e; --accent-soft:#d5efec; --warn:#b45309; --warn-soft:#fdf0d8;
+  --bad:#b91c1c; --bad-soft:#fde3e3;
+  --term:#111821; --term-ink:#d7dde8; --t-ok:#4ade80; --t-ch:#fbbf24; --t-bad:#f87171; --t-dim:#7b8698; --t-hd:#93c5fd;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#2a2f3a;overflow:hidden;font-family:var(--sans);color:var(--ink)}
+.deck{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center center;background:var(--bg);box-shadow:0 10px 40px rgba(0,0,0,.35);overflow:hidden}
+.slide{position:absolute;inset:0;padding:48px 64px 56px;display:none;flex-direction:column}
+.slide.active{display:flex;animation:in .35s ease}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+h1{font-size:60px;line-height:1.05;margin:0 0 16px;letter-spacing:-.02em}
+h2{font-size:38px;margin:0 0 6px;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:20px;margin:0 0 22px}
+.eyebrow{font:600 15px var(--mono);color:var(--accent);text-transform:uppercase;letter-spacing:.12em;margin-bottom:10px}
+p,li{font-size:22px;line-height:1.45}
+code{font-family:var(--mono);font-size:.9em;background:#ece8de;padding:1px 6px;border-radius:5px}
+.row{display:flex;gap:28px;flex:1;min-height:0}
+.col{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px}
+/* fragments */
+.f{opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s}
+.f.on{opacity:1;transform:none}
+/* code */
+pre.code{margin:0;background:var(--term);color:var(--term-ink);border-radius:12px;padding:14px 0;font:15.5px/1.5 var(--mono);overflow:hidden}
+pre.code .ln{display:block;padding:0 18px;min-height:1.5em;transition:background .25s,opacity .25s;border-left:3px solid transparent}
+pre.code.dim .ln{opacity:.38}
+pre.code.dim .ln.hl{opacity:1;background:rgba(147,197,253,.12);border-left-color:#93c5fd}
+.k{color:#93c5fd}.s{color:#fca5a5}.j{color:#c4b5fd}.b{color:#fcd34d}.c{color:#7b8698;font-style:italic}.p{color:#f472b6}.sec{color:#fcd34d}.cmd{color:#86efac}
+/* terminal */
+.term{background:var(--term);color:var(--term-ink);border-radius:12px;font:14.5px/1.45 var(--mono);padding:12px 16px;overflow:auto;white-space:pre;flex:1;min-height:0}
+.term .tl.ok{color:var(--t-ok)}.term .tl.changed{color:var(--t-ch)}.term .tl.failed,.term .tl.bad{color:var(--t-bad)}
+.term .tl.hd{color:var(--t-hd)}.term .tl.dim{color:var(--t-dim)}.term .tl.cmd{color:#fff}
+.term .tl.diffm{color:#fca5a5}.term .tl.diffp{color:#86efac}.term .tl.skip{color:#38bdf8}
+.term .okc{color:var(--t-ok)}.term .chc{color:var(--t-ch)}
+.term-title{display:flex;align-items:center;gap:7px;font:13px var(--mono);color:var(--muted);margin-bottom:6px}
+.dot{width:11px;height:11px;border-radius:50%;background:#e5534b;display:inline-block}.dot+.dot{background:#e0a92f}.dot+.dot+.dot{background:#4cae4f}
+/* buttons */
+.btns{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button{font:600 16px var(--sans);border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);border-radius:9px;padding:9px 16px;cursor:pointer;transition:transform .1s,background .2s}
+button:hover{background:#efe9dc}button:active{transform:translateY(1px)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{background:#0b5d57}
+button.ghost{border-color:var(--line);color:var(--muted);font-weight:500}
+button.sel{background:var(--ink);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+.drift{border-style:dashed;border-color:var(--warn);color:var(--warn);font-weight:500;font-size:14.5px;padding:7px 12px}
+.drift:hover{background:var(--warn-soft)}
+/* cards */
+.card{background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;transition:box-shadow .3s,border-color .3s}
+.card h4{margin:0 0 6px;font:700 17px var(--mono);display:flex;justify-content:space-between;align-items:center}
+.card h4 small{font:500 12px var(--sans);color:var(--muted);background:#eee9de;border-radius:20px;padding:2px 8px}
+.card.flash{border-color:var(--t-ch);box-shadow:0 0 0 4px rgba(251,191,36,.35)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{font:12.5px var(--mono);padding:2px 7px;border-radius:5px;background:#eee9de;color:#9a9385}
+.chip.have{background:var(--accent-soft);color:var(--accent)}
+.chip.bad{background:var(--bad-soft);color:var(--bad)}
+.kv{font:13.5px var(--mono);color:var(--muted);margin-top:6px}
+.kv b{color:var(--ink);font-weight:600}.kv b.bad{color:var(--bad)}
+.status{font-size:17px;padding:10px 14px;border-radius:10px;background:#eee9de;color:var(--muted);min-height:44px;display:flex;align-items:center}
+.status.good{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.status.warn{background:var(--warn-soft);color:var(--warn);font-weight:600}
+.status.bad{background:var(--bad-soft);color:var(--bad);font-weight:600}
+/* pills */
+.pill{display:inline-block;font:700 18px var(--mono);padding:4px 12px;border-radius:8px}
+.pill.ok{background:#dcfce7;color:#15803d}.pill.ch{background:#fef3c7;color:#a16207}.pill.fail{background:#fee2e2;color:#b91c1c}
+table.t{border-collapse:collapse;width:100%;font-size:20px}
+table.t th,table.t td{padding:11px 14px;border-bottom:1.5px solid var(--line);text-align:left;vertical-align:top}
+table.t th{font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+/* title slide */
+.title-slide{justify-content:center;background:radial-gradient(circle at 85% 20%,#d5efec 0,transparent 45%),var(--bg)}
+.title-slide h1{font-size:76px}
+.hint{position:absolute;bottom:40px;left:64px;font:14px var(--mono);color:var(--muted)}
+kbd{font:600 13px var(--mono);border:1.5px solid #cfc8b9;border-bottom-width:3px;border-radius:6px;padding:1px 7px;background:var(--paper)}
+/* ssh diagram */
+.ssh{position:relative;width:1150px;height:390px;margin-top:6px}
+.ssh svg{position:absolute;inset:0}
+.node{position:absolute;transform:translate(-50%,-50%);background:var(--paper);border:2px solid var(--ink);border-radius:12px;padding:10px 16px;text-align:center;font:600 17px var(--mono);min-width:230px;transition:box-shadow .3s,background .3s}
+.node small{display:block;font:500 12.5px var(--sans);color:var(--muted);margin-top:2px}
+.node.busy{background:var(--warn-soft);box-shadow:0 0 0 5px rgba(251,191,36,.35)}
+.node.done{background:var(--accent-soft)}
+.pkt{position:absolute;transform:translate(-50%,-50%);font:600 13px var(--mono);background:#1c2230;color:#fcd34d;padding:4px 9px;border-radius:6px;transition:left .9s cubic-bezier(.5,0,.3,1),top .9s cubic-bezier(.5,0,.3,1),opacity .3s;opacity:0;white-space:nowrap}
+.pkt.ret{background:var(--accent);color:#fff}
+.steps{display:flex;gap:8px;flex-wrap:wrap}
+.step{font-size:15px;padding:6px 12px;border-radius:20px;background:#eee9de;color:var(--muted);transition:all .25s}
+.step.cur{background:var(--ink);color:#fff}
+.step.past{background:var(--accent-soft);color:var(--accent)}
+.wire{stroke:#c9c2b3;stroke-width:2.5;fill:none}
+.wire.live{stroke:var(--accent);stroke-dasharray:8 6;animation:dash 1s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-28}}
+/* inventory */
+.hostgrid{display:flex;gap:16px}
+.grp{flex:1;border:2px dashed var(--line);border-radius:14px;padding:12px;transition:border-color .3s}
+.grp h5{margin:0 0 10px;font:700 15px var(--mono);color:var(--muted)}
+.srv{background:var(--paper);border:2px solid var(--line);border-radius:10px;padding:12px;margin-top:8px;font:600 18px var(--mono);transition:all .3s;display:flex;justify-content:space-between;align-items:center}
+.srv small{font:500 12.5px var(--mono);color:var(--muted)}
+.srv.on{border-color:var(--accent);background:var(--accent-soft);transform:translateX(4px)}
+/* browser mock */
+.browser{border:1.5px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;flex:1}
+.browser .bar{background:#eee9de;font:12.5px var(--mono);color:var(--muted);padding:6px 10px;display:flex;gap:8px;align-items:center}
+.browser .bar .url{background:#fff;border-radius:5px;padding:2px 8px;flex:1}
+.browser .pg{padding:12px 14px;font-family:sans-serif;border-top:10px solid gray;height:150px;transition:all .3s}
+.browser .pg h3{margin:0 0 6px;font-size:21px}
+.browser .pg p{margin:2px 0;font-size:13px;color:#444}
+.browser .pg.err{border-top-color:#ddd;color:#888;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+.browser .pg.err b{font-size:16px;color:#555}
+input[type=text]{font:15px var(--mono);padding:8px 10px;border:1.5px solid var(--ink);border-radius:8px;width:100%;background:var(--paper)}
+label.chk{font-size:15px;white-space:nowrap;font-family:var(--mono);display:flex;align-items:center;gap:6px;color:var(--muted)}
+/* quiz */
+.quiz{display:grid;grid-template-columns:1fr 1fr;gap:16px;flex:1}
+.q{background:var(--paper);border:2px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;transition:all .25s;display:flex;flex-direction:column;gap:8px}
+.q:hover{border-color:var(--ink)}
+.q pre{margin:0;font:14.5px/1.45 var(--mono);white-space:pre-wrap}
+.q .ans{display:none;font-size:16.5px;line-height:1.4}
+.q.open .ans{display:block}
+.q.open.yes{border-color:#16a34a;background:#f0fdf4}.q.open.no{border-color:var(--bad);background:#fef2f2}
+.q .tag{font:700 14px var(--mono)}
+.q.yes .tag{color:#15803d}.q.no .tag{color:var(--bad)}
+/* checklist */
+.check li{list-style:none;font-size:19px;padding:5px 0;cursor:pointer;display:flex;gap:10px;align-items:flex-start}
+.check{padding:0;margin:0}
+.check li .box{flex:none;width:22px;height:22px;border:2px solid var(--ink);border-radius:5px;margin-top:3px;display:grid;place-items:center;font-size:15px;color:#fff;transition:background .2s}
+.check li.done .box{background:var(--accent);border-color:var(--accent)}
+.check li.done span{color:var(--muted);text-decoration:line-through}
+.big{font-size:44px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+/* chrome */
+.progress{position:absolute;top:0;left:0;height:5px;background:var(--accent);transition:width .3s;z-index:5}
+.nav{position:absolute;right:18px;bottom:14px;display:flex;gap:8px;align-items:center;z-index:5;font:13px var(--mono);color:var(--muted)}
+.nav button{padding:3px 11px;font-size:18px;border-color:var(--line)}
+.foot{position:absolute;left:64px;bottom:14px;font:13px var(--mono);color:#a39c8e;z-index:6;display:flex;align-items:center;gap:8px}
+.foot .ver{font:13px var(--mono);padding:3px 9px;border:1.5px solid var(--line);border-radius:20px;color:var(--muted);background:var(--paper)}
+.foot .ver:hover{border-color:var(--ink);color:var(--ink)}
+.badge{font:600 12px var(--mono);padding:3px 9px;border-radius:20px;background:var(--warn-soft);color:var(--warn);display:none}
+.badge.on{display:inline-block}
+.verpanel{position:absolute;left:64px;bottom:50px;width:520px;max-height:430px;overflow:auto;background:var(--paper);border:1.5px solid var(--ink);border-radius:14px;padding:16px 20px;box-shadow:0 14px 40px rgba(0,0,0,.18);z-index:7;display:none}
+.verpanel.open{display:block;animation:in .2s ease}
+.verpanel h3{margin:0 0 10px;font-size:18px}
+.vrow{border-left:3px solid var(--line);padding:2px 0 10px 14px;margin-left:4px;position:relative}
+.vrow:before{content:"";position:absolute;left:-7.5px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--paper);border:2.5px solid var(--accent)}
+.vrow:first-child:before{background:var(--accent)}
+.vrow .vh{font:600 14px var(--mono)}.vrow .vh span{color:var(--muted);font-weight:400;margin-left:8px}
+.vrow ul{margin:4px 0 0;padding-left:18px}.vrow li{font-size:15px;line-height:1.4}
+.vrow .sl{font:12px var(--mono);color:var(--warn)}
+
+/* ---- 9. tjedan ---- */
+.mapbtns{display:flex;flex-wrap:wrap;gap:8px}
+.mapbtns button{font-size:14.5px;padding:7px 12px}
+.expl{font-size:17px;line-height:1.45;background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:12px 16px;min-height:78px}
+.arch{position:relative;width:1150px;height:400px;margin-top:4px}
+.arch .box{position:absolute;border:2px dashed var(--line);border-radius:16px}
+.arch .box span{position:absolute;top:-11px;left:14px;background:var(--bg);padding:0 8px;font:700 13px var(--mono);color:var(--muted)}
+.comp{position:absolute;transform:translate(-50%,-50%);background:var(--paper);border:2px solid var(--ink);border-radius:11px;padding:9px 14px;text-align:center;font:600 16px var(--mono);min-width:150px;transition:all .3s}
+.comp small{display:block;font:500 12px var(--sans);color:var(--muted);margin-top:2px}
+.comp.on{background:var(--warn-soft);box-shadow:0 0 0 5px rgba(251,191,36,.35);border-color:var(--warn)}
+.podrow{position:absolute;left:845px;top:300px;display:flex;gap:8px;transform:translateX(-50%)}
+.mini{font:600 12px var(--mono);padding:6px 9px;border-radius:8px;border:2px solid var(--line);background:var(--paper);transition:all .3s}
+.mini.pend{border-style:dashed;color:var(--muted)}
+.mini.run{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.pods{display:flex;flex-wrap:wrap;gap:10px;align-content:flex-start;min-height:150px}
+.pod{width:150px;border:2px solid var(--line);border-radius:12px;padding:10px;background:var(--paper);font:600 13px var(--mono);cursor:pointer;transition:all .3s;position:relative}
+.pod small{display:block;font:500 12px var(--mono);margin-top:4px;color:var(--muted)}
+.pod.Running{border-color:var(--accent);background:var(--accent-soft)}
+.pod.Running small{color:var(--accent)}
+.pod.ContainerCreating{border-style:dashed}
+.pod.Terminating{opacity:.45;border-color:var(--bad);background:var(--bad-soft)}
+.pod.notready{border-color:var(--warn);background:var(--warn-soft)}
+.pod.notready small{color:var(--warn)}
+.pod.crash{border-color:var(--bad);background:var(--bad-soft)}
+.pod.crash small{color:var(--bad)}
+.pod .lbl{display:inline-block;margin-top:6px;font:500 11.5px var(--mono);background:#fff;border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:var(--ink)}
+.pod:hover{transform:translateY(-2px)}
+.num{display:inline-flex;align-items:center;gap:8px;font:600 15px var(--mono)}
+.num button{padding:2px 11px;font-size:18px}
+.num b{font-size:22px;min-width:28px;text-align:center}
+.yamlbox{font:14px var(--mono);background:var(--term);color:var(--term-ink);border-radius:10px;padding:10px 14px}
+.yamlbox .k{color:#93c5fd}.yamlbox .v{color:#fcd34d;font-weight:700}
+.log{font:13px/1.5 var(--mono);background:var(--term);color:var(--term-ink);border-radius:10px;padding:10px 14px;height:150px;overflow:auto;white-space:pre-wrap}
+.log .w{color:var(--t-ch)}.log .g{color:var(--t-ok)}.log .r{color:var(--t-bad)}
+.bar2{height:26px;background:#eee9de;border-radius:8px;overflow:hidden;display:flex;position:relative}
+.bar2 i{display:block;height:100%;border-right:2px solid var(--paper)}
+.bar2 b{position:absolute;right:8px;top:3px;font:600 13px var(--mono);color:var(--ink)}
+.case{display:flex;gap:10px;flex-wrap:wrap}
+.case button{font-family:var(--mono);font-size:14px}
+.case button.solved{border-color:#16a34a;color:#15803d;background:#f0fdf4}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.opts button{text-align:left;font-weight:500;font-size:15px}
+.opts button.right{background:#dcfce7;border-color:#16a34a}
+.opts button.wrong{background:var(--bad-soft);border-color:var(--bad)}
+.term.wrap{white-space:pre-wrap}
+select{font:15px var(--mono);padding:7px 10px;border:1.5px solid var(--ink);border-radius:8px;background:var(--paper)}
+.toggle{display:flex;gap:6px;align-items:center;font-size:16px}
+</style>
+</head>
+<body>
+<div class="deck" id="deck">
+<div class="progress" id="progress"></div>
+
+<!-- 1. NASLOV -->
+<section class="slide title-slide">
+  <div class="eyebrow">Praktikum · 9. tjedan</div>
+  <h1>Kubernetes I:<br>od Composea do clustera</h1>
+  <p class="sub" style="font-size:24px;max-width:820px">Ne pokrećeš kontejnere. Opišeš <strong>koliko čega treba biti</strong>, a Kubernetes to stanje <strong>stalno održava</strong>.</p>
+  <div class="hint"><kbd>→</kbd> <kbd>Space</kbd> naprijed · <kbd>←</kbd> natrag · <kbd>V</kbd> povijest izmjena · gumbi na slajdovima su interaktivni</div>
+</section>
+
+<!-- 2. COMPOSE -> K8S -->
+<section class="slide">
+  <div class="eyebrow">Isti stack, drugi zapis</div>
+  <h2>Što je što: <code style="font-size:30px">compose.yaml</code> → Kubernetes</h2>
+  <p class="sub">Klikni pojam iz Composea i vidi njegov par u <code>k8s/</code>.</p>
+  <div class="row">
+    <div class="col" style="flex:.9">
+      <pre class="code dim" id="cmp" data-lang="yaml">services:
+  api:
+    image: ghcr.io/…/praktikum-demo-app:bfa079d
+    environment:
+      POSTGRES_HOST: db
+    env_file: .env
+    ports: ["8000:8000"]
+    depends_on: [db, cache]
+  db:
+    image: postgres:16
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: pg_isready }
+  cache:
+    image: redis:7
+volumes:
+  pgdata:</pre>
+    </div>
+    <div class="col" style="flex:1.1">
+      <div class="mapbtns" id="mapBtns"></div>
+      <pre class="code" id="k8sSnip" data-lang="yaml" style="min-height:250px"></pre>
+      <div class="expl" id="mapExpl">Odaberi pojam gore.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. ARHITEKTURA -->
+<section class="slide">
+  <div class="eyebrow">Arhitektura</div>
+  <h2>Što se dogodi nakon <code style="font-size:30px">kubectl apply</code>?</h2>
+  <div class="steps" id="archSteps"></div>
+  <div class="arch">
+    <div class="box" style="left:230px;top:20px;width:470px;height:370px"><span>CONTROL PLANE</span></div>
+    <div class="box" style="left:735px;top:20px;width:225px;height:370px"><span>NODE</span></div>
+    <div class="comp" id="a-kubectl" style="left:95px;top:115px">💻 kubectl<small>tvoje računalo</small></div>
+    <div class="comp" id="a-api" style="left:465px;top:85px">API server<small>sve ide kroz njega</small></div>
+    <div class="comp" id="a-etcd" style="left:340px;top:200px;min-width:170px">etcd<small>baza stanja</small></div>
+    <div class="comp" id="a-ctrl" style="left:590px;top:200px;min-width:170px">controller<small>reconcile petlja</small></div>
+    <div class="comp" id="a-sched" style="left:465px;top:320px">scheduler<small>bira node</small></div>
+    <div class="comp" id="a-kubelet" style="left:847px;top:115px;min-width:170px">kubelet<small>pokreće podove</small></div>
+    <div class="podrow" id="archPods"></div>
+  </div>
+  <div class="btns"><button class="primary" id="archBtn" onclick="archStep()">Sljedeći korak ▶</button><button class="ghost" onclick="archReset()">↺ ispočetka</button>
+    <span class="kv" id="archTxt" style="font-size:16px;margin-left:8px"></span></div>
+</section>
+
+<!-- 4. RECONCILE -->
+<section class="slide">
+  <div class="eyebrow">Simulator · reconcile petlja</div>
+  <h2>Željeno stanje vs. stvarno stanje</h2>
+  <div class="row" style="margin-top:10px">
+    <div class="col" style="flex:1.25">
+      <div style="display:flex;gap:28px;align-items:center;flex-wrap:wrap">
+        <div><div class="kv" style="margin:0 0 4px">k8s/api.yaml (u gitu)</div>
+          <div class="num"><button onclick="yamlRep(-1)">−</button><span class="yamlbox"><span class="k">replicas:</span> <span class="v" id="yamlN">2</span></span><button onclick="yamlRep(1)">+</button></div></div>
+        <div><div class="kv" style="margin:0 0 4px">u clusteru (spec.replicas)</div><div class="num"><b id="liveN">2</b></div></div>
+        <div><div class="kv" style="margin:0 0 4px">stvarno radi</div><div class="num"><b id="realN">0</b></div></div>
+      </div>
+      <div class="pods" id="pods"></div>
+      <div class="btns">
+        <button class="primary" onclick="rcApply()">kubectl apply -f k8s/</button>
+        <button onclick="rcScale()">kubectl scale --replicas=5</button>
+        <button class="drift" onclick="rcKillAll()">💥 node se srušio</button>
+      </div>
+      <p style="font-size:16px;color:var(--muted);margin:0">Klikni pod da ga obrišeš (<code>kubectl delete pod</code>).</p>
+    </div>
+    <div class="col" style="flex:.75">
+      <div class="kv" style="margin:0">Deployment controller</div>
+      <div class="log" id="rcLog" style="height:420px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. LABELI I SERVICE -->
+<section class="slide">
+  <div class="eyebrow">Labeli, Service, Endpoints</div>
+  <h2>Kome Service šalje promet?</h2>
+  <p class="sub">Service bira podove po <b>labelu</b>, i to samo one koji su <b>Ready</b>. Klikni pod da mu „pokvariš” readiness.</p>
+  <div class="row">
+    <div class="col">
+      <div style="display:flex;gap:12px;align-items:center">
+        <span style="font:15px var(--mono)">Service api · selector:</span>
+        <select id="svcSel" onchange="svcRender()"><option>app: api</option><option>app: apii</option><option>app: 03-pokvaren</option></select>
+      </div>
+      <div class="pods" id="svcPods" style="min-height:120px"></div>
+      <div class="yamlbox" id="svcEp"></div>
+      <div class="btns"><button class="primary" onclick="svcCurl()">kubectl run curl … curl api:8000/health ×6</button></div>
+    </div>
+    <div class="col">
+      <div class="term" id="tSvc"></div>
+      <div class="card" style="font-size:16.5px;line-height:1.45"><b>port-forward</b> ide uvijek na <b>jedan</b> pod. Raspodjelu vidiš samo iznutra, iz clustera, preko imena Servicea <code>api</code>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. PROBE -->
+<section class="slide">
+  <div class="eyebrow">Simulator · probe</div>
+  <h2>Readiness ili liveness?</h2>
+  <div class="row" style="margin-top:10px">
+    <div class="col">
+      <div class="btns">
+        <label class="toggle"><input type="checkbox" id="prDb" checked onchange="prLog(this.checked?'baza je opet dostupna':'💥 baza pala','w')"> baza radi</label>
+        <span style="font:15px var(--mono);margin-left:12px">livenessProbe.path:</span>
+        <select id="prPath" onchange="prReset()"><option value="/">/ (proces živ)</option><option value="/health">/health (baza + Redis)</option></select>
+      </div>
+      <div class="pods" id="prPods" style="min-height:110px"></div>
+      <div class="status" id="prSt"></div>
+      <div class="log" id="prLogEl" style="height:190px"></div>
+    </div>
+    <div class="col" style="flex:.8">
+      <table class="t" style="font-size:17px">
+        <tr><th></th><th>readiness</th><th>liveness</th></tr>
+        <tr><td><b>kad padne</b></td><td>makne pod iz Servicea</td><td><b>restarta</b> pod</td></tr>
+        <tr><td><b>znači</b></td><td>„trenutno ne mogu služiti”</td><td>„zaglavio sam”</td></tr>
+        <tr><td><b>kod nas</b></td><td><code>/health</code></td><td><code>/</code></td></tr>
+      </table>
+      <div class="card" style="font-size:16.5px;line-height:1.45">Probaj: ugasi bazu s <code>/</code>, pa s <code>/health</code> kao liveness. U drugom slučaju Kubernetes restarta API podove, a baza je i dalje dolje. <b>Restart ne popravlja ovisnost.</b></div>
+    </div>
+  </div>
+</section>
+
+<!-- 7. RESURSI -->
+<section class="slide">
+  <div class="eyebrow">Simulator · scheduler</div>
+  <h2>requests, limits i <code style="font-size:30px">Pending</code></h2>
+  <div class="row" style="margin-top:10px">
+    <div class="col">
+      <div class="kv" style="margin:0">node praktikum-control-plane · allocatable: 4 CPU (4000m), 4 GiB</div>
+      <div><div class="kv">CPU requests</div><div class="bar2" id="cpuBar"><b id="cpuTxt"></b></div></div>
+      <div><div class="kv">memory requests</div><div class="bar2" id="memBar"><b id="memTxt"></b></div></div>
+      <div class="btns">
+        <button onclick="schAdd('api',50,96)">+ api (50m, 96Mi)</button>
+        <button onclick="schAdd('db',100,128)">+ db (100m, 128Mi)</button>
+        <button onclick="schAdd('ml-model',1500,1024)">+ ml-model (1500m, 1Gi)</button>
+        <button class="drift" onclick="schAdd('04-pokvaren',64000,96)">+ 04-pokvaren (64 CPU)</button>
+        <button class="ghost" onclick="schReset()">↺</button>
+      </div>
+      <div class="term wrap" id="tSch" style="flex:none;height:170px"></div>
+    </div>
+    <div class="col" style="flex:.8">
+      <div class="card"><b style="font-size:18px">limits.memory = strop</b>
+        <p style="font-size:16px;margin:6px 0">Aplikacija troši: <b id="oomUse">120</b> MiB · limit <b>256Mi</b></p>
+        <input type="range" min="40" max="400" value="120" id="oomR" oninput="oomUpd()" style="width:100%">
+        <div class="status" id="oomSt" style="margin-top:8px"></div>
+      </div>
+      <div class="card" style="font-size:16.5px;line-height:1.45"><b>requests</b> je rezervacija: scheduler zbraja requests, ne stvarnu potrošnju. Ako nijedan node nema toliko slobodnog, pod ostaje <code>Pending</code>: <i>0/1 nodes are available: 1 Insufficient cpu</i>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 8. SECRET -->
+<section class="slide">
+  <div class="eyebrow">ConfigMap i Secret</div>
+  <h2>base64 nije enkripcija</h2>
+  <p class="sub">Upiši lozinku i pogledaj kako izgleda u Secretu.</p>
+  <div class="row">
+    <div class="col">
+      <input type="text" id="secIn" value="promijeni-me" oninput="secUpd()" spellcheck="false">
+      <pre class="code" id="secYaml" data-lang="yaml"></pre>
+      <div class="term" id="secDec" style="flex:none;height:110px"></div>
+    </div>
+    <div class="col" style="flex:.85">
+      <div class="card" style="font-size:18px;line-height:1.5">Tko smije pročitati Secret, zna lozinku: <code>base64 -d</code> i gotovo. Base64 je samo zapis, kao da lozinku napišeš drugim slovima.</div>
+      <div class="card" style="font-size:18px;line-height:1.5">Zato Secret s lozinkom <b>ne ide u git</b>, ni kao YAML. Kod nas ga radi <code>make k8s-secret</code> iz <code>.env</code>, koji je u <code>.gitignore</code>.</div>
+      <div class="card" style="font-size:18px;line-height:1.5">Šifrirane tajne u gitu (Sealed Secrets, External Secrets): <b>13. tjedan</b>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 9. DEBUGGING -->
+<section class="slide">
+  <div class="eyebrow">Vježba · k8s/vjezbe/</div>
+  <h2>Pet podova koji ne rade</h2>
+  <div class="case" id="dbgCases" style="margin-top:6px"></div>
+  <div class="row" style="margin-top:12px">
+    <div class="col" style="flex:1.2">
+      <div class="btns" id="dbgCmds"></div>
+      <div class="term wrap" id="tDbg"></div>
+    </div>
+    <div class="col" style="flex:.8">
+      <div class="kv" style="margin:0;font-size:15px">Što je uzrok?</div>
+      <div class="opts" id="dbgOpts"></div>
+      <div class="status" id="dbgSt">Odaberi pod, pa pokreni naredbu.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 10. KVIZ -->
+<section class="slide">
+  <div class="eyebrow">Provjeri se</div>
+  <h2>Točno ili ne?</h2>
+  <p class="sub">Klikni karticu za odgovor.</p>
+  <div class="quiz">
+    <div class="q no" onclick="this.classList.toggle('open')"><pre>kubectl delete pod api-6cf65886c4-hj6vg
+# aplikacija je sad ugašena</pre><div class="ans"><span class="tag">✗ NE</span> · Deployment primijeti da fali pod i odmah digne novi. Za gašenje: <code>scale --replicas=0</code> ili <code>delete deploy</code>.</div></div>
+    <div class="q no" onclick="this.classList.toggle('open')"><pre>kubectl port-forward svc/api 8000:8000
+# 10× curl → vidim oba poda</pre><div class="ans"><span class="tag">✗ NE</span> · port-forward se spoji na <b>jedan</b> pod. Raspodjelu vidiš iznutra: <code>curl api:8000</code> iz poda u clusteru.</div></div>
+    <div class="q yes" onclick="this.classList.toggle('open')"><pre>readinessProbe: /health   # baza + Redis
+livenessProbe:  /         # proces živ</pre><div class="ans"><span class="tag">✓ DA</span> · kad padne baza, podovi izađu iz Servicea, ali se ne restartaju. Restart ne bi popravio bazu.</div></div>
+    <div class="q no" onclick="this.classList.toggle('open')"><pre>kind: Secret
+data:
+  POSTGRES_PASSWORD: cHJvbWlqZW5pLW1l
+# sigurno za git, šifrirano je</pre><div class="ans"><span class="tag">✗ NE</span> · to je base64: <code>echo cHJvbWlqZW5pLW1l | base64 -d</code> → <code>promijeni-me</code>.</div></div>
+  </div>
+</section>
+
+<!-- 11. LAB -->
+<section class="slide">
+  <div class="eyebrow">Zadatak lab-09</div>
+  <h2>Što predaješ</h2>
+  <div class="row" style="margin-top:14px">
+    <div class="col">
+      <ul class="check" id="check">
+        <li><div class="box">✓</div><span><code>k8s/</code>: aplikacija, baza i cache</span></li>
+        <li><div class="box">✓</div><span>aplikacija: Deployment s <b>2+ replike</b> i Service</span></li>
+        <li><div class="box">✓</div><span>baza s <b>PersistentVolumeClaimom</b></span></li>
+        <li><div class="box">✓</div><span>image iz GHCR-a, tag <b>puni SHA</b>, ne <code>latest</code></span></li>
+        <li><div class="box">✓</div><span>readiness + liveness, <code>requests</code> i <code>limits.memory</code></span></li>
+        <li><div class="box">✓</div><span>ConfigMap + Secret, <b>lozinka nije u gitu</b></span></li>
+        <li><div class="box">✓</div><span>svi podovi <code>Running 1/1</code> nakon <code>kubectl apply -f k8s/</code></span></li>
+        <li><div class="box">✓</div><span>u PR-u: <code>get pods</code>, <code>/health</code> s dva hosta, jedna riješena vježba</span></li>
+      </ul>
+    </div>
+    <div class="col" style="justify-content:center;flex:.8">
+      <div class="big">get → describe → logs.</div>
+      <div class="big" style="color:var(--accent)">YAML je izvor istine.</div>
+      <p style="color:var(--muted);font-size:19px;margin-top:18px">Rok: početak sljedećeg termina (računa se otvaranje PR-a).<br>Cijela lekcija: <code>docs/week-09-kubernetes.md</code></p>
+    </div>
+  </div>
+</section>
+
+<div class="foot">Praktikum · 9. tjedan · Kubernetes · <button class="ver" id="verBtn" onclick="toggleVer()"></button><span class="badge" id="slideBadge"></span></div>
+<div class="verpanel" id="verPanel"><h3>Povijest izmjena</h3><div id="verList"></div></div>
+<div class="nav"><button onclick="prev()" aria-label="Natrag">‹</button><span id="count"></span><button onclick="next()" aria-label="Naprijed">›</button></div>
+</div>
+
+<script>
+const VERZIJE=[
+  {v:'1.0',d:'2026-12-04',sto:['Prva verzija: 11 slajdova','Simulatori: reconcile petlja, Service i Endpoints, probe, scheduler','Debugging pet pokvarenih podova s pravim izlazima iz kind clustera'],slides:[]},
+];
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------- syntax highlighting ---------- */
+function splitComment(l){let q=null;for(let i=0;i<l.length;i++){const c=l[i];if(q){if(c===q)q=null;continue}if(c==='"'||c==="'"){q=c;continue}if(c==='#'&&(i===0||l[i-1]===' '))return[l.slice(0,i),l.slice(i)]}return[l,'']}
+function hlVal(s){return esc(s).replace(/("[^"]*")|(\{\{.*?\}\})|\b(true|false|present|absent|directory|link|started|reloaded)\b/g,(m,str,jin,kw)=>str?`<span class="s">${str}</span>`:jin?`<span class="j">${jin}</span>`:`<span class="b">${kw}</span>`)}
+const HL={
+  yaml(l){const[code,com]=splitComment(l);const m=code.match(/^(\s*)(-\s+)?([A-Za-z_][\w.\-]*)(:)(.*)$/);let o;
+    if(m)o=esc(m[1])+(m[2]?`<span class="p">-</span>`+m[2].slice(1):'')+`<span class="k">${m[3]}</span>:`+hlVal(m[5]);
+    else o=hlVal(code).replace(/^(\s*)-/,'$1<span class="p">-</span>');
+    return o+(com?`<span class="c">${esc(com)}</span>`:'')},
+  bash(l){const[code,com]=splitComment(l);const o=esc(code).replace(/^(\s*)(\S+)/,'$1<span class="cmd">$2</span>');return(l.startsWith('#!')?`<span class="c">${esc(l)}</span>`:o+(com?`<span class="c">${esc(com)}</span>`:''))},
+  ini(l){if(/^\s*\[/.test(l))return`<span class="sec">${esc(l)}</span>`;return esc(l).replace(/([\w]+)=/g,'<span class="k">$1</span>=')}
+};
+document.querySelectorAll('pre.code').forEach(p=>{const f=HL[p.dataset.lang]||esc;p.innerHTML=p.textContent.split('\n').map(l=>`<span class="ln">${f(l)||' '}</span>`).join('')});
+function setHL(pre,spec){const lines=pre.querySelectorAll('.ln');lines.forEach(l=>l.classList.remove('hl'));if(!spec){pre.classList.remove('dim');return}
+  pre.classList.add('dim');spec.split(',').forEach(part=>{const[a,b]=part.split('-').map(Number);for(let i=a;i<=(isNaN(b)?a:b);i++)lines[i]&&lines[i].classList.add('hl')})}
+
+/* ---------- deck engine ---------- */
+const deck=$('#deck'),slides=[...document.querySelectorAll('.slide')];let cur=0;
+function fit(){const s=Math.min(innerWidth/1280,innerHeight/720);deck.style.transform=`translate(-50%,-50%) scale(${s})`}
+addEventListener('resize',fit);fit();
+const frags=i=>[...slides[i].querySelectorAll('.f')];
+function updateHL(i){const pres=new Set(frags(i).filter(f=>f.dataset.target).map(f=>f.dataset.target));
+  pres.forEach(id=>{const shown=frags(i).filter(f=>f.dataset.target===id&&f.classList.contains('on'));setHL(document.getElementById(id),shown.length?shown.at(-1).dataset.hl:null)})}
+function show(i,all){cur=Math.max(0,Math.min(slides.length-1,i));slides.forEach((s,k)=>s.classList.toggle('active',k===cur));
+  frags(cur).forEach(f=>f.classList.toggle('on',!!all));updateHL(cur);
+  $('#progress').style.width=((cur+1)/slides.length*100)+'%';$('#count').textContent=`${cur+1} / ${slides.length}`;
+  try{history.replaceState(null,'','#'+(cur+1))}catch(e){}}
+function next(){const h=frags(cur).find(f=>!f.classList.contains('on'));if(h){h.classList.add('on');updateHL(cur)}else if(cur<slides.length-1)show(cur+1,false)}
+function prev(){const on=frags(cur).filter(f=>f.classList.contains('on'));if(on.length){on.at(-1).classList.remove('on');updateHL(cur)}else if(cur>0)show(cur-1,true)}
+addEventListener('keydown',e=>{const t=e.target.tagName;if(t==='INPUT'||t==='TEXTAREA')return;
+  if(['ArrowRight','PageDown'].includes(e.key)||(e.key===' '&&t!=='BUTTON')){e.preventDefault();next()}
+  else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();prev()}
+  else if(e.key==='Home')show(0);else if(e.key==='End')show(slides.length-1,true)});
+let tx=null;addEventListener('touchstart',e=>tx=e.touches[0].clientX,{passive:true});
+addEventListener('touchend',e=>{if(tx===null)return;const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>60)(d<0?next:prev)();tx=null});
+show((parseInt(location.hash.slice(1))||1)-1,false);
+
+/* ---------- terminal ---------- */
+async function out(term,lines,delay=55){for(const l of lines){if(l.fn)l.fn();if(l.h!==undefined){const d=document.createElement('div');d.className='tl '+(l.c||'');d.innerHTML=l.h;term.appendChild(d);term.scrollTop=term.scrollHeight}await sleep(l.d??delay)}}
+
+
+function setCode(pre,lang,text){const f=HL[lang]||esc;pre.innerHTML=text.split('\n').map(l=>`<span class="ln">${f(l)||' '}</span>`).join('')}
+const rnd=n=>Math.random().toString(36).slice(2,2+n);
+
+/* ---------- 2. compose -> k8s ---------- */
+const MAP=[
+  {b:'kontejner',hl:'1-2',y:`kind: Deployment
+metadata: { name: api }
+spec:
+  replicas: 2
+  template:
+    spec:
+      containers:
+        - name: api
+          image: ghcr.io/…/praktikum-demo-app:bfa079d…`,t:'Servis postaje <b>Deployment</b>: predložak poda + koliko ih treba. <code>replicas: 2</code> Compose nije imao.'},
+  {b:'ime u mreži',hl:'4,8',y:`kind: Service
+metadata: { name: db }
+spec:
+  selector: { app: db }
+  ports:
+    - port: 5432`,t:'Ime servisa <code>db</code> postaje <b>Service</b>: stalno DNS ime ispred podova, koji dolaze i odlaze.'},
+  {b:'environment',hl:'3-4',y:`kind: ConfigMap
+metadata: { name: shortener-config }
+data:
+  POSTGRES_HOST: db
+  REDIS_URL: redis://cache:6379/0`,t:'Konfiguracija koja nije tajna ide u <b>ConfigMap</b>. Deployment je učita s <code>envFrom</code>.'},
+  {b:'.env (lozinka)',hl:'5',y:`# nije u gitu:
+$ make k8s-secret
+# = kubectl create secret generic shortener-db
+#     --from-literal=POSTGRES_PASSWORD=…`,t:'Lozinka ide u <b>Secret</b>, koji radimo iz <code>.env</code>. U gitu ga nema.'},
+  {b:'volumes',hl:'10,14-15',y:`kind: StatefulSet
+metadata: { name: db }
+spec:
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        resources:
+          requests: { storage: 1Gi }`,t:'Baza s diskom postaje <b>StatefulSet</b>: stalno ime <code>db-0</code> i svoj <b>PersistentVolumeClaim</b>.'},
+  {b:'healthcheck',hl:'11',y:`readinessProbe:
+  exec:
+    command: ["pg_isready", "-h", "127.0.0.1"]
+  periodSeconds: 5`,t:'<code>healthcheck</code> postaje <b>readinessProbe</b>: dok ne prođe, pod ne dobiva promet.'},
+  {b:'ports',hl:'6',y:`# 9. tjedan:
+$ kubectl port-forward svc/api 8000:8000
+# 10. tjedan: Ingress → http://localhost`,t:'Port prema van: danas <code>port-forward</code>, sljedeći tjedan <b>Ingress</b>.'},
+  {b:'depends_on',hl:'7',y:`# nema depends_on.
+# API pod padne dok baza ne krene,
+# Kubernetes ga restarta,
+# a Service ga ne koristi dok nije Ready.`,t:'<b>Nema redoslijeda.</b> Sustav se sam dovede u ispravno stanje: restart + readiness.'},
+];
+$('#mapBtns').innerHTML=MAP.map((m,i)=>`<button onclick="mapSel(${i})">${m.b}</button>`).join('');
+function mapSel(i){const m=MAP[i];setHL($('#cmp'),m.hl);setCode($('#k8sSnip'),'yaml',m.y);$('#mapExpl').innerHTML=m.t;
+  document.querySelectorAll('#mapBtns button').forEach((b,k)=>b.classList.toggle('sel',k===i))}
+setCode($('#k8sSnip'),'yaml','# ←  odaberi pojam');
+
+/* ---------- 3. arhitektura ---------- */
+const ARCH=[
+  {on:['a-kubectl','a-api'],t:'<code>kubectl apply</code> pošalje YAML <b>API serveru</b>. Sve ide kroz njega.'},
+  {on:['a-api','a-etcd'],t:'API server provjeri YAML i spremi <b>željeno stanje</b> u etcd: „Deployment api, 2 replike”.'},
+  {on:['a-ctrl'],t:'<b>Controller</b> vidi Deployment s 2 replike, a podova nema. Napravi 2 poda (još bez nodea).',pods:'pend'},
+  {on:['a-sched'],t:'<b>Scheduler</b> traži node s dovoljno slobodnih <code>requests</code> i dodijeli mu podove.',pods:'pend'},
+  {on:['a-kubelet'],t:'<b>Kubelet</b> na nodeu vidi svoje podove, povuče image i pokrene kontejnere.',pods:'run'},
+  {on:['a-kubelet','a-api'],t:'Kubelet javi stanje: Running, probe prolaze. <code>kubectl get pods</code> čita baš to.',pods:'run'},
+];
+let archI=-1;
+document.querySelector('#archSteps').innerHTML=['1 · apply','2 · etcd','3 · controller','4 · scheduler','5 · kubelet','6 · stanje'].map(s=>`<span class="step">${s}</span>`).join('');
+function archReset(){archI=-1;document.querySelectorAll('.comp').forEach(c=>c.classList.remove('on'));$('#archPods').innerHTML='';
+  document.querySelectorAll('#archSteps .step').forEach(s=>s.className='step');$('#archTxt').innerHTML='Kubernetes je skup procesa koji razgovaraju samo preko <b>API servera</b>.';$('#archBtn').textContent='Sljedeći korak ▶'}
+function archStep(){if(archI>=ARCH.length-1){archReset();return}archI++;const a=ARCH[archI];
+  document.querySelectorAll('.comp').forEach(c=>c.classList.toggle('on',a.on.includes(c.id)));
+  document.querySelectorAll('#archSteps .step').forEach((s,k)=>s.className='step'+(k<archI?' past':k===archI?' cur':''));
+  $('#archTxt').innerHTML=a.t;
+  $('#archPods').innerHTML=a.pods?['hj6vg','ntkn6'].map(n=>`<span class="mini ${a.pods}">api-…-${n}${a.pods==='run'?' ✓':''}</span>`).join(''):'';
+  $('#archBtn').textContent=archI>=ARCH.length-1?'↺ još jednom':'Sljedeći korak ▶'}
+archReset();
+
+/* ---------- 4. reconcile ---------- */
+let rc={yaml:2,live:2,pods:[]};
+function rcLog(t,c=''){const l=$('#rcLog');l.innerHTML+=`<span class="${c}">${esc(t)}</span>\n`;l.scrollTop=l.scrollHeight}
+function rcRender(){$('#yamlN').textContent=rc.yaml;$('#liveN').textContent=rc.live;
+  const alive=rc.pods.filter(p=>p.st!=='Terminating');$('#realN').textContent=alive.filter(p=>p.st==='Running').length;
+  $('#liveN').style.color=rc.live!==rc.yaml?'var(--warn)':'';
+  $('#pods').innerHTML=rc.pods.map(p=>`<div class="pod ${p.st}" onclick="rcDel('${p.id}')">api-…-${p.id}<small>${p.st}</small></div>`).join('')}
+function rcNew(){const p={id:rnd(5),st:'ContainerCreating'};rc.pods.push(p);setTimeout(()=>{p.st='Running';rcRender()},1300);return p}
+function rcDel(id){const p=rc.pods.find(x=>x.id===id);if(!p||p.st==='Terminating')return;p.st='Terminating';rcLog(`$ kubectl delete pod api-…-${id}`);
+  setTimeout(()=>{rc.pods=rc.pods.filter(x=>x!==p);rcRender()},1000);rcRender()}
+function rcTick(){const alive=rc.pods.filter(p=>p.st!=='Terminating');
+  if(alive.length<rc.live){rcLog(`željeno ${rc.live}, postoji ${alive.length} → kreiram pod`,'w');const p=rcNew();rcLog(`  + api-…-${p.id}`,'g')}
+  else if(alive.length>rc.live){const p=alive.at(-1);p.st='Terminating';rcLog(`željeno ${rc.live}, postoji ${alive.length} → brišem api-…-${p.id}`,'r');setTimeout(()=>{rc.pods=rc.pods.filter(x=>x!==p);rcRender()},1000)}
+  rcRender()}
+setInterval(rcTick,900);
+function yamlRep(d){rc.yaml=Math.max(0,Math.min(8,rc.yaml+d));rcLog(`(uredio si k8s/api.yaml: replicas ${rc.yaml}, još nije primijenjeno)`);rcRender()}
+function rcApply(){rcLog('$ kubectl apply -f k8s/');rc.live=rc.yaml;rcLog(`deployment.apps/api ${rc.live===rc.yaml?'configured':''}`)}
+function rcScale(){rcLog('$ kubectl scale deploy/api --replicas=5');rc.live=5;rcLog('ručna izmjena: u gitu i dalje piše '+rc.yaml,'w')}
+function rcKillAll(){rcLog('💥 node se srušio, svi podovi nestali','r');rc.pods=[];rcRender()}
+rcLog('Deployment api: replicas 2');
+
+/* ---------- 5. labeli i service ---------- */
+let sv=[{n:'api-6cf65886c4-hj6vg',l:'api',ready:true},{n:'api-6cf65886c4-ntkn6',l:'api',ready:true},{n:'03-pokvaren-554fd-fvz8h',l:'03-pokvaren',ready:false}];
+function svcEps(){const sel=$('#svcSel').value.split(': ')[1];return sv.filter(p=>p.l===sel&&p.ready)}
+function svcRender(){const sel=$('#svcSel').value.split(': ')[1];
+  $('#svcPods').innerHTML=sv.map((p,i)=>`<div class="pod ${p.ready?'Running':'notready'}" style="width:200px;${p.l===sel?'':'opacity:.55'}" onclick="sv[${i}].ready=!sv[${i}].ready;svcRender()">${p.n}<small>${p.ready?'Running 1/1':'Running 0/1'}</small><span class="lbl">app=${p.l}</span></div>`).join('');
+  const eps=svcEps();$('#svcEp').innerHTML=`<span class="k">$ kubectl describe svc api | grep Endpoints</span>\nEndpoints: <span class="v">${eps.length?eps.map((p,i)=>'10.244.0.'+(10+sv.indexOf(p))+':8000').join(','):'&lt;none&gt;'}</span>`;$('#svcEp').style.whiteSpace='pre'}
+async function svcCurl(){const t=$('#tSvc');t.innerHTML='';const eps=svcEps();const L=[{h:'$ kubectl run curl --rm -i --image=curlimages/curl -- …',c:'cmd'}];
+  for(let i=0;i<6;i++){if(!eps.length){L.push({h:'curl: (7) Failed to connect to api port 8000: Connection refused',c:'bad'});continue}
+    const p=eps[Math.floor(Math.random()*eps.length)];L.push({h:esc(`{"status":"ok","host":"${p.n}"}`),c:'ok'})}
+  await out(t,L,140)}
+svcRender();
+
+/* ---------- 6. probe ---------- */
+let pr=[];let prT=0;
+function prReset(){pr=[{n:'api-…-hj6vg',ready:true,restarts:0,fail:0,st:'Running'},{n:'api-…-ntkn6',ready:true,restarts:0,fail:0,st:'Running'}];$('#prLogEl').innerHTML='';prLog('livenessProbe: '+$('#prPath').value);prRender()}
+function prLog(t,c=''){const l=$('#prLogEl');l.innerHTML+=`<span class="${c}">${esc(t)}</span>\n`;l.scrollTop=l.scrollHeight}
+function prRender(){$('#prPods').innerHTML=pr.map(p=>{const cls=p.st!=='Running'?'crash':p.ready?'Running':'notready';
+  return `<div class="pod ${cls}" style="width:220px;cursor:default">${p.n}<small>${p.st==='Running'?`Running ${p.ready?'1/1':'0/1'}`:p.st} · RESTARTS ${p.restarts}</small></div>`}).join('');
+  const r=pr.filter(p=>p.ready&&p.st==='Running').length,db=$('#prDb').checked,s=$('#prSt');
+  if(r===2){s.className='status good';s.innerHTML='<span>Service ima 2 endpointa · korisnici dobivaju odgovor</span>'}
+  else if(!db&&$('#prPath').value==='/'){s.className='status warn';s.innerHTML='<span>Baza je dolje: podovi su izvan Servicea, ali <b>&nbsp;žive&nbsp;</b>. Čim se baza vrati, odmah su Ready.</span>'}
+  else if(!db){s.className='status bad';s.innerHTML='<span>Baza je dolje, a Kubernetes <b>&nbsp;restarta API&nbsp;</b>: buka, restart ništa ne popravlja.</span>'}
+  else{s.className='status';s.innerHTML='<span>Podovi se oporavljaju…</span>'}}
+function prTick(){if(!slides[5].classList.contains('active'))return;const db=$('#prDb').checked,path=$('#prPath').value;
+  pr.forEach(p=>{if(p.st!=='Running'){p.wait--;if(p.wait<=0){p.st='Running';prLog(`${p.n}: kontejner ponovno pokrenut`)}return}
+    const ready=db;if(ready!==p.ready){p.ready=ready;prLog(ready?`${p.n}: Readiness OK → natrag u Service`:`${p.n}: Readiness probe failed: HTTP 503 → izvan Servicea`,ready?'g':'w')}
+    const live=path==='/'?true:db;if(!live){p.fail++;if(p.fail>=3){p.fail=0;p.restarts++;p.st=p.restarts>=3?'CrashLoopBackOff':'Restarting';p.wait=p.restarts>=3?4:2;p.ready=false;prLog(`${p.n}: Liveness probe failed: HTTP 503, will be restarted`,'r')}}else p.fail=0});
+  prRender()}
+setInterval(prTick,1000);prReset();
+
+/* ---------- 7. scheduler ---------- */
+const CAP={cpu:4000,mem:4096};let sch=[];const COL=['#0f766e','#2563eb','#9333ea','#ca8a04','#db2777','#0891b2'];
+function schRender(){const run=sch.filter(p=>p.on);const c=run.reduce((a,p)=>a+p.cpu,0),m=run.reduce((a,p)=>a+p.mem,0);
+  $('#cpuBar').innerHTML=run.map((p,i)=>`<i style="width:${p.cpu/CAP.cpu*100}%;background:${COL[i%6]}" title="${p.n}"></i>`).join('')+`<b>${c}m / ${CAP.cpu}m</b>`;
+  $('#memBar').innerHTML=run.map((p,i)=>`<i style="width:${p.mem/CAP.mem*100}%;background:${COL[i%6]}" title="${p.n}"></i>`).join('')+`<b>${m}Mi / ${CAP.mem}Mi</b>`}
+function schAdd(n,cpu,mem){const run=sch.filter(p=>p.on);const c=run.reduce((a,p)=>a+p.cpu,0),m=run.reduce((a,p)=>a+p.mem,0);
+  const ok=c+cpu<=CAP.cpu&&m+mem<=CAP.mem;const name=`${n}-${rnd(5)}`;sch.push({n:name,cpu,mem,on:ok});
+  const t=$('#tSch');out(t,ok?[{h:`pod/${name} → Scheduled na praktikum-control-plane`,c:'ok'}]
+    :[{h:`pod/${name}   0/1   Pending`,c:'changed'},{h:`Warning  FailedScheduling  0/1 nodes are available: 1 Insufficient ${c+cpu>CAP.cpu?'cpu':'memory'}.`,c:'bad'}],60);schRender()}
+function schReset(){sch=[];$('#tSch').innerHTML='';schRender()}
+function oomUpd(){const v=+$('#oomR').value;$('#oomUse').textContent=v;const s=$('#oomSt');
+  if(v>256){s.className='status bad';s.innerHTML='<span>OOMKilled · Exit Code 137 · kernel je ubio proces, Kubernetes ga restarta</span>'}
+  else if(v>200){s.className='status warn';s.innerHTML='<span>Running · blizu limita</span>'}else{s.className='status good';s.innerHTML='<span>Running</span>'}}
+schRender();oomUpd();
+
+/* ---------- 8. secret ---------- */
+const b64=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+function secUpd(){const v=$('#secIn').value,e=b64(v);setCode($('#secYaml'),'yaml',`apiVersion: v1
+kind: Secret
+metadata:
+  name: shortener-db
+data:
+  POSTGRES_USER: ${b64('app')}
+  POSTGRES_PASSWORD: ${e}`);
+  $('#secDec').innerHTML=`<div class="tl cmd">$ echo ${esc(e)} | base64 -d</div><div class="tl bad">${esc(v)}</div>`}
+secUpd();
+
+/* ---------- 9. debugging ---------- */
+const CASES=[
+  {n:'01-pokvaren-5c54db6956-kgg7m',st:'ImagePullBackOff',
+   describe:['Events:','  Normal   Pulling  kubelet  Pulling image "ghcr.io/fipu-praktikum/praktikum-demo-app:ne-postoji"','  Warning  Failed   kubelet  Failed to pull image "…:ne-postoji": … not found','  Warning  Failed   kubelet  Error: ErrImagePull','  Normal   BackOff  kubelet  Back-off pulling image "…:ne-postoji"'],
+   logs:['Error from server (BadRequest): container "api" in pod "01-pokvaren-5c54db6956-kgg7m"','is waiting to start: trying and failing to pull image'],
+   opts:['tag imagea ne postoji','nema Secreta','premalo memorije','kriva adresa baze'],ok:0},
+  {n:'02-pokvaren-584ccf7ffd-555fc',st:'CrashLoopBackOff',
+   describe:['    Last State:     Terminated','      Reason:       Error','      Exit Code:    3','Events:','  Warning  BackOff  kubelet  Back-off restarting failed container api'],
+   logs:['sqlalchemy.exc.OperationalError: (psycopg.OperationalError)','  failed to resolve host \'baza\': [Errno -2] Name or service not known','ERROR:    Application startup failed. Exiting.'],
+   opts:['image ne postoji','POSTGRES_HOST ne odgovara Serviceu baze','readiness probe na krivoj putanji','premalo CPU-a'],ok:1},
+  {n:'03-pokvaren-554fddc558-fvz8h',st:'Running 0/1',
+   describe:['    Ready:          False','    Restart Count:  0','Events:','  Warning  Unhealthy  kubelet  Readiness probe failed: HTTP probe failed with statuscode: 404'],
+   logs:['INFO:     Application startup complete.','INFO:     10.244.0.1:52144 - "GET /zdravlje HTTP/1.1" 404 Not Found','INFO:     10.244.0.1:52156 - "GET /zdravlje HTTP/1.1" 404 Not Found'],
+   opts:['baza ne radi','readinessProbe gađa putanju koja ne postoji','liveness ubija pod','Service nema selector'],ok:1},
+  {n:'04-pokvaren-545c89f595-8sjqw',st:'Pending',
+   describe:['Node:             <none>','Events:','  Warning  FailedScheduling  default-scheduler  0/1 nodes are available: 1 Insufficient cpu.','  preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.'],
+   logs:['(prazno: kontejner nikad nije pokrenut, pod nije ni dobio node)'],
+   opts:['image se još povlači','requests.cpu veći od cijelog nodea','nema PVC-a','kriva lozinka'],ok:1},
+  {n:'05-pokvaren-7d7bc96db7-6fdgg',st:'OOMKilled',
+   describe:['    Last State:     Terminated','      Reason:       OOMKilled','      Exit Code:    137','    Limits:','      memory:  16Mi'],
+   logs:['(prazno: proces je ubijen prije nego što je išta ispisao)'],
+   opts:['limits.memory premalen za aplikaciju','aplikacija ima bug','liveness probe pada','image je za drugu arhitekturu'],ok:0},
+];
+let dbgI=0;const solved=new Set();
+function dbgCases(){$('#dbgCases').innerHTML=CASES.map((c,i)=>`<button class="${i===dbgI?'sel':''} ${solved.has(i)?'solved':''}" onclick="dbgSel(${i})">${c.n.split('-').slice(0,2).join('-')} · ${c.st}</button>`).join('')}
+function dbgSel(i){dbgI=i;const c=CASES[i];dbgCases();$('#tDbg').innerHTML='';
+  out($('#tDbg'),[{h:'$ kubectl get pods',c:'cmd'},{h:`NAME                            READY   STATUS`,c:'dim'},{h:`${c.n}    ${c.st==='Running 0/1'?'0/1     Running':'0/1     '+c.st}`,c:'changed'}],40);
+  $('#dbgCmds').innerHTML=`<button onclick="dbgRun('describe')">kubectl describe pod</button><button onclick="dbgRun('logs')">kubectl logs --previous</button>`;
+  $('#dbgOpts').innerHTML=c.opts.map((o,k)=>`<button onclick="dbgAns(${k},this)">${o}</button>`).join('');
+  const s=$('#dbgSt');s.className='status';s.innerHTML='<span>Pokreni naredbu i pročitaj izlaz.</span>'}
+function dbgRun(w){const c=CASES[dbgI];out($('#tDbg'),[{h:'',d:10},{h:w==='describe'?`$ kubectl describe pod ${c.n}`:`$ kubectl logs ${c.n} --previous`,c:'cmd'},...c[w].map(l=>({h:esc(l),c:/Warning|Error|OOM|failed|Insufficient/i.test(l)?'bad':''}))],60)}
+function dbgAns(k,b){const c=CASES[dbgI],s=$('#dbgSt');if(k===c.ok){b.classList.add('right');solved.add(dbgI);s.className='status good';s.innerHTML=`<span>✓ Točno. Riješeno ${solved.size}/5.</span>`;dbgCases()}
+  else{b.classList.add('wrong');s.className='status bad';s.innerHTML='<span>Nije to. Što kažu Events ili logovi?</span>'}}
+dbgSel(0);
+
+/* ---------- povijest izmjena: UI ---------- */
+const fmtD=d=>{const[y,m,dd]=d.split('-');return`${+dd}. ${+m}. ${y}.`};
+const izmjena=n=>n%10===1&&n%100!==11?'izmjena':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20))?'izmjene':'izmjena';
+function renderVer(){const z=VERZIJE[0],n=VERZIJE.length-1;
+  $('#verBtn').textContent=`v${z.v} · ${fmtD(z.d)}${n?` · ${n} ${izmjena(n)}`:''}`;
+  $('#verList').innerHTML=VERZIJE.map(x=>`<div class="vrow"><div class="vh">v${x.v}<span>${fmtD(x.d)}</span></div><ul>${x.sto.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>${x.slides.length?`<div class="sl">slajdovi: ${x.slides.join(', ')}</div>`:''}</div>`).join('')}
+function badge(){const x=VERZIJE.find(x=>x.slides.includes(cur+1));const b=$('#slideBadge');
+  b.classList.toggle('on',!!x);if(x)b.textContent=`● izmijenjeno u v${x.v}`}
+function toggleVer(force){$('#verPanel').classList.toggle('open',force)}
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='v'||e.key==='V')toggleVer();if(e.key==='Escape')toggleVer(false)});
+deck.addEventListener('click',e=>{if(!e.target.closest('#verPanel,#verBtn'))toggleVer(false)});
+renderVer();badge();
+const _show=show;show=function(i,all){_show(i,all);badge()};
+
+/* ---------- checklist ---------- */
+document.querySelectorAll('#check li').forEach(li=>li.addEventListener('click',()=>li.classList.toggle('done')));
+
+</script>
+</body>
+</html>
