@@ -195,6 +195,28 @@ select{font:15px var(--mono);padding:6px 9px;border:1.5px solid var(--ink);borde
 #app{font-size:13px;line-height:1.38}
 .ctl input[type=text]{width:110px}
 .cmdline{font-size:12.5px}
+/* ---- teorija (v1.1) ---- */
+.th{font-size:17px;line-height:1.45}.th.col{display:block}
+table.t.sm{font-size:16.5px}table.t.sm th,table.t.sm td{padding:8px 12px}table.t.sm th{font-size:13px}
+.sc button{font-size:15px;padding:8px 13px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.three pre.code{font-size:14px}
+.tree{display:flex;flex-direction:column;gap:4px}
+.tree button{font:600 15px var(--mono);text-align:left;padding:6px 12px;border-color:var(--line)}
+.tree button.sel{border-color:var(--ink)}
+.tree button.in{margin-left:26px}
+.small pre.code,pre.code.small{font-size:13.5px;line-height:1.42;white-space:pre-wrap}
+.kv2{font:600 13px var(--mono);color:var(--muted);margin:0}
+.layer{display:flex;align-items:center;gap:12px;border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--paper);font-size:15px;transition:all .25s}
+.layer code{white-space:nowrap}
+.layer.offl{opacity:.4}
+.layer .vals{font:13.5px/1.4 var(--mono);margin-left:auto;text-align:right}
+.layer .vals s{color:var(--muted)}.layer .vals b{color:var(--accent)}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.vs .card{font-size:17.5px;line-height:1.45;min-height:120px}
+.rule{display:flex;gap:10px;align-items:center;border:2px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--paper);font:600 15px var(--mono);transition:all .25s}
+.rule span:last-child{margin-left:auto}
+.rule.on{border-color:var(--accent);background:var(--accent-soft)}
 </style>
 </head>
 <body>
@@ -207,6 +229,35 @@ select{font:15px var(--mono);padding:6px 9px;border:1.5px solid var(--ink);borde
   <h1>Kubernetes II:<br>Helm, Ingress, Argo CD</h1>
   <p class="sub" style="font-size:24px;max-width:860px">Prošli tjedan: <code>kubectl apply</code> s tvog laptopa. Danas: <strong>commit u git</strong>, a cluster se sam uskladi.</p>
   <div class="hint"><kbd>→</kbd> <kbd>Space</kbd> naprijed · <kbd>←</kbd> natrag · <kbd>V</kbd> povijest izmjena · gumbi na slajdovima su interaktivni</div>
+</section>
+
+<!-- ZASTO HELM -->
+<section class="slide">
+  <div class="eyebrow">Helm · problem</div>
+  <h2>Tri okruženja, tri kopije istog YAML-a</h2>
+  <p class="sub">Bez predložaka svako okruženje dobije svoju kopiju mape <code>k8s/</code>. Razlikuje se par redaka.</p>
+  <div class="three" id="cp3"></div>
+  <div class="btns" style="margin-top:14px"><button class="primary" onclick="cpFix()">popravi readiness putanju u jednoj kopiji</button><button onclick="cpHelm()">isto, s Helmom</button><button class="ghost" onclick="cpReset()">↺</button></div>
+  <div class="status" id="cpSt" style="margin-top:12px"></div>
+  <p class="th" style="margin-top:14px"><b>Helm</b> je paket manager za Kubernetes, kao <code>apt</code> za Linux. Odvaja <b>strukturu</b> (predložak, jednom) od <b>vrijednosti</b> (po okruženju). Tako instaliraš i tuđe pakete: naši Traefik i Argo CD su Helm chartovi.</p>
+</section>
+
+<!-- STRUKTURA CHARTA -->
+<section class="slide">
+  <div class="eyebrow">Helm · pojmovi i struktura</div>
+  <h2>Chart je mapa s dogovorenim imenima</h2>
+  <div class="row" style="margin-top:10px">
+    <div class="col" style="flex:.72"><div class="kv2">klikni datoteku · helm/shortener/</div><div class="tree" id="tree"></div></div>
+    <div class="col small" style="flex:1.28">
+      <div class="card th" id="treeTxt" style="min-height:92px"></div>
+      <pre class="code" id="treeCode" data-lang="yaml" style="min-height:190px"></pre>
+      <table class="t sm">
+        <tr><td><b>chart</b></td><td>paket: predlošci + zadane vrijednosti</td></tr>
+        <tr><td><b>values</b></td><td>vrijednosti koje popune rupe u predlošcima</td></tr>
+        <tr><td><b>release</b></td><td>jedna instalacija charta, s imenom i revizijama. Isti chart može imati više releasea.</td></tr>
+      </table>
+    </div>
+  </div>
 </section>
 
 <!-- 2. HELM TEMPLATE -->
@@ -246,6 +297,65 @@ spec:
   </div>
 </section>
 
+<!-- JEZIK PREDLOZAKA -->
+<section class="slide">
+  <div class="eyebrow">Helm · jezik predložaka</div>
+  <h2>Što sve može stajati u <code style="font-size:30px">{{ }}</code></h2>
+  <div class="btns sc" id="tlBtns" style="margin-top:6px"></div>
+  <div class="row small" style="margin-top:14px;flex:none">
+    <div class="col"><div class="kv2">predložak</div><pre class="code" id="tlT" data-lang="yaml" style="min-height:190px"></pre></div>
+    <div class="col" style="flex:.75"><div class="kv2">values</div><pre class="code" id="tlV" data-lang="yaml" style="min-height:190px"></pre></div>
+    <div class="col" style="flex:.9"><div class="kv2">rezultat</div><pre class="code" id="tlR" data-lang="yaml" style="min-height:190px"></pre></div>
+  </div>
+  <div class="card th" id="tlX" style="margin-top:14px;min-height:84px"></div>
+  <p class="th" style="color:var(--muted);margin:12px 0 0">Helm slaže <b>tekst</b>, ne razumije YAML. Zato su uvlake (<code>nindent</code>) i navodnici (<code>quote</code>) tvoja briga. Provjera: <code>helm template</code>.</p>
+</section>
+
+<!-- PRIORITET VRIJEDNOSTI -->
+<section class="slide">
+  <div class="eyebrow">Helm · values</div>
+  <h2>Tko pobjeđuje kad se vrijednosti sudare?</h2>
+  <p class="sub">Niži red nadjačava viši. Uključuj i isključuj slojeve.</p>
+  <div class="row">
+    <div class="col" style="flex:1.2;gap:9px">
+      <div id="prL" style="display:flex;flex-direction:column;gap:9px"></div>
+      <div class="cmdline" id="prCmd"></div>
+      <table class="t sm" id="prR"></table>
+    </div>
+    <div class="col" style="flex:.8;gap:10px">
+      <div class="card th"><b>Mape se spajaju, liste se zamjenjuju.</b> U values-prod pišeš samo razlike. Ako nadjačaš listu, moraš je napisati cijelu.</div>
+      <div class="card th"><b>Zamka s <code>--set</code>:</b> sljedeći <code>upgrade</code> bez ijednog <code>-f</code> i <code>--set</code> zadrži stare vrijednosti. Čim daš bilo koji <code>-f</code>, stari <code>--set</code> <b>nestane</b>.</div>
+      <div class="card th"><b>Pravilo:</b> <code>--set</code> za probu, values datoteka u gitu za sve što treba ostati.</div>
+      <div class="card th">Što trenutno vrijedi: <code>helm get values demo</code></div>
+    </div>
+  </div>
+</section>
+
+<!-- STO NAPRAVI UPGRADE -->
+<section class="slide">
+  <div class="eyebrow">Helm · ispod haube</div>
+  <h2>Što se dogodi kad pokreneš <code style="font-size:30px">helm upgrade</code>?</h2>
+  <div class="steps" id="huSteps" style="margin-top:4px"></div>
+  <div class="row" style="margin-top:14px">
+    <div class="col" style="flex:1.05">
+      <div class="card th" id="huTxt" style="min-height:118px"></div>
+      <div class="term wrap" id="tHu" style="flex:none;height:190px"></div>
+      <div class="btns"><button class="primary" id="huBtn" onclick="huStep()">Sljedeći korak ▶</button><button class="ghost" onclick="huReset()">↺ ispočetka</button></div>
+    </div>
+    <div class="col" style="flex:.95;gap:10px">
+      <table class="t sm">
+        <tr><th>prije deploya</th><th>što provjeri</th></tr>
+        <tr><td><code>helm lint</code></td><td>strukturu charta</td></tr>
+        <tr><td><code>helm template</code></td><td>gotov YAML, bez clustera</td></tr>
+        <tr><td><code>--dry-run=server</code></td><td>bi li ga API server prihvatio</td></tr>
+        <tr><td><code>--rollback-on-failure</code></td><td>ako ne uspije, vrati staru reviziju (u Helmu 3: <code>--atomic</code>)</td></tr>
+      </table>
+      <div class="card th"><b>Rollback vraća manifeste, ne podatke.</b> Migracija baze ostaje i nakon <code>helm rollback</code>.</div>
+      <div class="card th"><b>Helm ne prati cluster.</b> Ručnu izmjenu ne vidi: release je i dalje <code>deployed</code>. Helm 4 se pobuni tek kad sljedeći put mijenja isto polje (<i>conflict</i>).</div>
+    </div>
+  </div>
+</section>
+
 <!-- 3. HELM RELEASE -->
 <section class="slide">
   <div class="eyebrow">Helm · release</div>
@@ -261,6 +371,25 @@ spec:
       <div class="mini">namespace helmtest · deploy/demo-api</div>
       <div class="pods" id="relPods"></div>
     </div>
+  </div>
+</section>
+
+<!-- KVIZ HELM -->
+<section class="slide">
+  <div class="eyebrow">Provjeri se · Helm</div>
+  <h2>Točno ili ne?</h2>
+  <p class="sub">Klikni karticu za odgovor.</p>
+  <div class="quiz">
+    <div class="q no" onclick="this.classList.toggle('open')"><pre>helm upgrade demo … --set api.replicaCount=3
+helm upgrade demo … -f values-dev.yaml
+# i dalje 3 replike</pre><div class="ans"><span class="tag">✗ NE</span> · drugi upgrade ima <code>-f</code>, pa se stari <code>--set</code> odbaci. Vrijedi ono što piše u datotekama.</div></div>
+    <div class="q yes" onclick="this.classList.toggle('open')"><pre>helm install dev  helm/shortener -n dev
+helm install test helm/shortener -n test</pre><div class="ans"><span class="tag">✓ DA</span> · jedan chart, dva releasea. Zato imena u predlošcima počinju s <code>{{ .Release.Name }}</code>.</div></div>
+    <div class="q no" onclick="this.classList.toggle('open')"><pre>helm upgrade demo … 
+STATUS: deployed
+# znači da novi podovi rade</pre><div class="ans"><span class="tag">✗ NE</span> · bez <code>--wait</code> znači samo da je API server primio manifeste. Podovi se možda tek dižu ili padaju.</div></div>
+    <div class="q no" onclick="this.classList.toggle('open')"><pre>CACHE_TTL: {{ .Values.config.cacheTtl }}
+# cacheTtl: "3600", pa je rezultat string</pre><div class="ans"><span class="tag">✗ NE</span> · navodnici iz values se izgube i u YAML-u ostane broj, a ConfigMap traži string. Treba <code>| quote</code>.</div></div>
   </div>
 </section>
 
@@ -293,8 +422,70 @@ spec:
   </div>
 </section>
 
-<!-- 5. GITOPS -->
+<!-- INGRESS PRAVILA -->
 <section class="slide">
+  <div class="eyebrow">Ingress · pravila</div>
+  <h2>Jedan ulaz, više aplikacija</h2>
+  <p class="sub">Service tipa LoadBalancer za svaku aplikaciju znači vanjsku adresu za svaku. Ingress ih usmjerava po <b>hostu</b> i <b>putanji</b>.</p>
+  <div class="row">
+    <div class="col" style="gap:10px">
+      <div class="ctl" style="font-size:15px">http:// <select id="irH" onchange="irRun()"><option>example.com</option><option>api.example.com</option><option>blog.example.com</option></select> <select id="irP" onchange="irRun()"><option>/</option><option>/admin</option><option>/admin/users</option><option>/administrator</option><option>/shorten</option></select></div>
+      <div id="irRules" style="display:flex;flex-direction:column;gap:8px"></div>
+      <div class="status" id="irSt"></div>
+      <div class="card th"><b>pathType: Prefix</b> uspoređuje cijele dijelove putanje: <code>/admin</code> hvata <code>/admin/users</code>, ali ne i <code>/administrator</code>. Ako odgovara više pravila, pobjeđuje <b>najduža putanja</b>.</div>
+    </div>
+    <div class="col small" style="gap:10px">
+      <pre class="code" id="irY" data-lang="yaml">kind: Ingress
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: api.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port: { number: 8000 }</pre>
+      <div class="card th">Puni put: <b>DNS</b> ime → IP ulaza → <b>ingress controller</b> → Service → pod. Lokalno DNS glumiš zaglavljem: <code>curl -H 'Host: api.example.com' localhost</code></div>
+      <div class="card th">Kod nas pravilo nema <code>host</code>, pa vrijedi za svaki, i za <code>localhost</code>. HTTPS se uključuje u <code>spec.tls</code>, s certifikatom u Secretu.</div>
+    </div>
+  </div>
+</section>
+
+<!-- PUSH / PULL -->
+<section class="slide">
+  <div class="eyebrow">GitOps · zašto</div>
+  <h2>Tko ima ključeve clustera?</h2>
+  <div class="vs" style="margin-top:12px">
+    <div><div class="kv2" style="font-size:15px">PUSH · CI gura u cluster</div><div class="chain" style="margin:10px 0"><div class="comp" id="pp1">git</div><span class="arr">→</span><div class="comp" id="pp2">CI 🔑<small>helm upgrade</small></div><span class="arr">→</span><div class="comp" id="pp3">cluster</div></div></div>
+    <div><div class="kv2" style="font-size:15px">PULL · Argo CD povlači iz gita</div><div class="chain" style="margin:10px 0"><div class="comp" id="pp4">git</div><span class="arr">←</span><div class="comp" id="pp5" style="min-width:210px">cluster<small>Argo CD radi unutra</small></div></div></div>
+  </div>
+  <div class="btns sc" id="ppBtns"></div>
+  <div class="vs" style="margin-top:14px"><div class="card" id="ppA"></div><div class="card" id="ppB"></div></div>
+  <p class="th" style="color:var(--muted);margin-top:16px">Strelica pokazuje tko otvara vezu. U pull modelu cluster samo izlazi prema gitu, pa ga izvana nitko ne mora moći dohvatiti. Cijena: još jedan sustav koji treba održavati, a tko može mergeati u <code>main</code>, može i deployati. Zato je <code>main</code> zaštićen.</p>
+</section>
+
+<!-- NACELA -->
+<section class="slide">
+  <div class="eyebrow">GitOps · OpenGitOps načela</div>
+  <h2>Četiri načela i gdje su kod nas</h2>
+  <table class="t" style="margin-top:12px;font-size:18.5px">
+    <tr><th>načelo</th><th>znači</th><th>kod nas</th></tr>
+    <tr class="f"><td><b>1. Deklarativno</b></td><td>opisano je željeno stanje, ne koraci</td><td><code>helm/shortener/</code> + <code>values-dev.yaml</code></td></tr>
+    <tr class="f"><td><b>2. Verzionirano i nepromjenjivo</b></td><td>povijest se čuva i ne mijenja potiho</td><td>git, PR, zaštićen <code>main</code>; image s punim SHA-om</td></tr>
+    <tr class="f"><td><b>3. Povlači se automatski</b></td><td>agent sam dohvaća stanje</td><td>Argo CD provjerava repo svakih 60 s</td></tr>
+    <tr class="f"><td><b>4. Stalno se usklađuje</b></td><td>razlika se ispravlja bez čovjeka</td><td><code>automated</code> + <code>selfHeal: true</code></td></tr>
+  </table>
+  <div class="row f" style="margin-top:18px;flex:none">
+    <div class="card th col" style="gap:4px"><b>Dobitak:</b> svaka promjena ima autora, review i vrijeme. Novi cluster digneš tako da Argo CD usmjeriš na isti repo.</div>
+    <div class="card th col" style="gap:4px"><b>Nije u gitu:</b> podaci u bazi i Secret s lozinkom. Za njih trebaš backup i poseban postupak (<code>make k8s-secret</code>).</div>
+  </div>
+</section>
+
+<!-- 5. GITOPS -->
+<section class="slide" id="sGit">
   <div class="eyebrow">Simulator · GitOps s Argo CD-om</div>
   <h2>Git je izvor istine</h2>
   <div class="row" style="gap:12px;margin-top:8px">
@@ -359,11 +550,43 @@ spec:
       - CreateNamespace=true</pre>
     </div>
     <div class="col" style="flex:.9;gap:10px">
-      <div class="card f note" data-target="app" data-hl="2-4"><b>Application</b> je CRD: novi tip objekta koji je donio Argo CD. Živi u namespaceu <code>argocd</code>.</div>
+      <div class="card f note" data-target="app" data-hl="1-4"><b>Application</b> je CRD: novi tip objekta koji je donio Argo CD. Živi u namespaceu <code>argocd</code>.</div>
       <div class="card f note" data-target="app" data-hl="7-13"><b>ŠTO:</b> chart iz gita, grana <code>main</code>, s <code>values-dev.yaml</code>. Za privatni repo Argo treba token (fine-grained PAT, Contents: read).</div>
       <div class="card f note" data-target="app" data-hl="14-16"><b>GDJE:</b> ovaj cluster, namespace <code>shortener</code>. Secret za bazu mora biti tamo <b>prije</b> synca.</div>
       <div class="card f note" data-target="app" data-hl="17-20"><b>KAKO:</b> sam sinkronizira. <code>prune</code> briše što je maknuto iz gita, <code>selfHeal</code> vraća ručne izmjene.</div>
       <div class="card f note" data-target="app" data-hl="21-22">Namespace napravi sam ako ne postoji.</div>
+    </div>
+  </div>
+</section>
+
+<!-- CI I CD -->
+<section class="slide">
+  <div class="eyebrow">CI + CD</div>
+  <h2>CI gradi image, Argo CD deploya</h2>
+  <div class="chain" id="cdChain" style="margin:14px 0 8px">
+    <div class="comp">kod<small>merge u main</small></div><span class="arr">→</span>
+    <div class="comp">CI<small>lint, test, build</small></div><span class="arr">→</span>
+    <div class="comp">GHCR<small>image :SHA</small></div><span class="arr">→</span>
+    <div class="comp">commit taga<small>values-dev.yaml</small></div><span class="arr">→</span>
+    <div class="comp">Argo CD<small>render + sync</small></div><span class="arr">→</span>
+    <div class="comp">podovi<small>rolling update</small></div>
+  </div>
+  <div class="btns"><button class="primary" id="cdBtn" onclick="cdStep()">Sljedeći korak ▶</button><span class="th" id="cdTxt"></span></div>
+  <div class="row" style="margin-top:16px">
+    <div class="col" style="flex:1.15">
+      <table class="t sm">
+        <tr><th></th><th>Helm s naredbenog retka</th><th>Helm chart kroz Argo CD</th></tr>
+        <tr><td><b>tko renderira</b></td><td>Helm na tvom laptopu</td><td>repo-server u clusteru</td></tr>
+        <tr><td><b>helm list</b></td><td>pokazuje release</td><td><b>prazno</b>: Argo koristi samo predloške</td></tr>
+        <tr><td><b>povijest</b></td><td><code>helm history</code></td><td><code>git log</code> i History u sučelju</td></tr>
+        <tr><td><b>rollback</b></td><td><code>helm rollback</code></td><td><code>git revert</code></td></tr>
+        <tr><td><b>ručna izmjena</b></td><td>ostaje neprimijećena</td><td>OutOfSync, selfHeal je vrati</td></tr>
+      </table>
+    </div>
+    <div class="col" style="flex:.85;gap:10px">
+      <div class="card th"><b>CI ne dira cluster.</b> Novi image sam po sebi ne mijenja ništa. Deploy je tek commit novog taga.</div>
+      <div class="card th"><b>Jedan repo ili dva?</b> Kod nas su chart i kod zajedno, radi jednostavnosti. U firmama je čest zaseban <b>config repo</b>: druga prava pristupa i čista povijest deploya.</div>
+      <div class="card th"><b>Ne miješaj:</b> istu aplikaciju ne instaliraj i s <code>helm install</code> i kroz Argo CD.</div>
     </div>
   </div>
 </section>
@@ -417,6 +640,7 @@ postgresPassword: promijeni-me</pre><div class="ans"><span class="tag">✗ NE</s
 
 <script>
 const VERZIJE=[
+  {v:'1.1',d:'2026-12-15',sto:['Helm u dubinu: zašto, struktura charta, jezik predložaka, prioritet vrijednosti, što radi upgrade, kviz','Ingress: usmjeravanje po hostu i putanji','GitOps: push i pull, četiri načela, razdvajanje CI-ja i CD-a, Helm kroz Argo CD'],slides:[2,3,5,6,7,9,11,12,13,16]},
   {v:'1.0',d:'2026-12-04',sto:['Prva verzija: 8 slajdova','Helm template uživo (dev/prod, --set), release povijest i rollback','Put zahtjeva kroz Ingress s pravim greškama','GitOps simulator: commit, CI, drift, selfHeal, revert'],slides:[]},
 ];
 /* ---------- helpers ---------- */
@@ -467,7 +691,6 @@ async function out(term,lines,delay=55){for(const l of lines){if(l.fn)l.fn();if(
 function setCode(pre,lang,text){const f=HL[lang]||esc;pre.innerHTML=text.split('\n').map(l=>`<span class="ln">${f(l)||' '}</span>`).join('')}
 const rnd=n=>Math.random().toString(36).slice(2,2+n);
 const hex=()=>[...Array(7)].map(()=>'0123456789abcdef'[Math.random()*16|0]).join('');
-const visible=i=>slides[i].classList.contains('active');
 
 /* ---------- 2. helm template ---------- */
 const VAL={
@@ -588,8 +811,99 @@ function gRender(){const h=head(),sync=outOfSync(),alive=g.pods.filter(p=>p.st!=
 g.commits=[{sha:hex(),msg:'feat(helm): chart + Argo CD',rep:2,tag:'bfa079d'}];g.seen=head().sha;
 g.pods=[{id:rnd(5),st:'Running',tag:'bfa079d'},{id:rnd(5),st:'Running',tag:'bfa079d'}];
 gL(`Argo CD: polling gita svakih ${POLL} s (u pravom clusteru 60 s, argocd-values.yaml)`);
-setInterval(()=>{if(!visible(4))return;gPods();g.next--;if(g.next<=0)gPollNow('poll');gRender()},1000);
+setInterval(()=>{if(!$('#sGit').classList.contains('active'))return;gPods();g.next--;if(g.next<=0)gPollNow('poll');gRender()},1000);
 gRender();
+
+/* ---------- zasto helm ---------- */
+let cp;const CPV=[['k8s-dev',1,'dev.example.com'],['k8s-staging',2,'staging.example.com'],['k8s-prod',3,'example.com']];
+function cpRender(){$('#cp3').innerHTML=CPV.map(()=>'<div><div class="kv2"></div><pre class="code"></pre></div>').join('');
+  [...$('#cp3').children].forEach((d,i)=>{const[n,r,h]=CPV[i];d.firstChild.textContent=cp.helm?`values-${n.slice(4)}.yaml`:`${n}/api.yaml`;
+    if(cp.helm)setCode(d.lastChild,'yaml',`replicaCount: ${r}\nhost: ${h}`);
+    else{setCode(d.lastChild,'yaml',`kind: Deployment\nspec:\n  replicas: ${r}\n  # … 60 istih redaka …\n  readinessProbe:\n    path: ${cp.fix[i]?'/health':'/zdravlje'}\n---\nkind: Ingress\n  host: ${h}`);setHL(d.lastChild,'2,5,8')}})}
+function cpReset(){cp={fix:[false,false,false],helm:false};cpRender();const s=$('#cpSt');s.className='status';s.innerHTML='<span>Sve tri kopije imaju istu grešku: readiness gađa /zdravlje.</span>'}
+function cpFix(){if(cp.helm)cpReset();const i=cp.fix.indexOf(false);if(i>=0)cp.fix[i]=true;cpRender();const n=cp.fix.filter(Boolean).length,s=$('#cpSt');
+  s.className='status '+(n<3?'warn':'good');s.innerHTML=`<span>${n<3?`Popravljeno ${n} od 3. Kopije se sada razlikuju i tamo gdje ne bi smjele.`:'Popravljeno na tri mjesta. Idući put opet tri puta.'}</span>`}
+function cpHelm(){cp={fix:[true,true,true],helm:true};cpRender();const s=$('#cpSt');s.className='status good';s.innerHTML='<span>Predložak je jedan, pa je i ispravak jedan. Po okruženju ostaju samo razlike.</span>'}
+cpReset();
+
+/* ---------- struktura charta ---------- */
+const TREE=[
+ ['Chart.yaml',0,'<b>Osobna iskaznica charta.</b> <code>version</code> je verzija charta i mijenja se kad mijenjaš predloške. <code>appVersion</code> je verzija aplikacije, samo informativno.','apiVersion: v2\nname: shortener\ndescription: URL shortener s vježbi\ntype: application\nversion: 0.1.0\nappVersion: "bfa079d"'],
+ ['values.yaml',0,'<b>Zadane vrijednosti</b> i ujedno popis svega što se može podesiti. Sve iz <code>.Values</code> dolazi odavde, ako ga nitko ne nadjača.','api:\n  replicaCount: 2\n  image:\n    repository: ghcr.io/fipu-praktikum/praktikum-demo-app\n    tag: bfa079d…\nexistingSecret: shortener-db'],
+ ['values-prod.yaml',0,'<b>Samo razlike</b> za produkciju. Ime je naš dogovor: Helm ovu datoteku ne čita sam, moraš je dati s <code>-f</code>.','api:\n  replicaCount: 3\n  resources:\n    requests: { cpu: 200m, memory: 192Mi }\ndb:\n  storage: 10Gi\ningress:\n  host: shortener.example.com'],
+ ['templates/',0,'Svaka datoteka odavde prođe kroz Helm i njezin rezultat ide u cluster. Iznimke su <code>NOTES.txt</code> i datoteke koje počinju s <code>_</code>.','# helm template shortener helm/shortener\n# → 3 Servicea, 2 Deploymenta, 1 StatefulSet,\n#   1 ConfigMap, 1 Ingress'],
+ ['api.yaml',1,'<b>Manifest s rupama:</b> isti onaj iz <code>k8s/api.yaml</code>, samo su imena i brojke zamijenjeni izrazima.','metadata:\n  name: {{ .Release.Name }}-api\nspec:\n  replicas: {{ .Values.api.replicaCount }}'],
+ ['ingress.yaml',1,'Cijeli objekt je u <code>if</code>: uz <code>ingress.enabled: false</code> ova datoteka ne stvori ništa.','{{- if .Values.ingress.enabled }}\nkind: Ingress\n# …\n{{- end }}'],
+ ['_helpers.tpl',1,'<b>Zajednički komadi</b> koje drugi predlošci uključuju s <code>include</code>. Podvlaka znači: ovo nije manifest.','{{- define "shortener.labels" -}}\napp.kubernetes.io/name: {{ .Chart.Name }}\napp.kubernetes.io/instance: {{ .Release.Name }}\n{{- end }}'],
+ ['NOTES.txt',1,'Poruka koju Helm ispiše nakon <code>install</code> i <code>upgrade</code>: kako doći do aplikacije.','Shortener je instaliran: release {{ .Release.Name }}\n  kubectl -n {{ .Release.Namespace }} get pods'],
+];
+$('#tree').innerHTML=TREE.map((x,i)=>`<button class="${x[1]?'in':''}" onclick="treeSel(${i})">${x[0]}</button>`).join('');
+function treeSel(i){$('#treeTxt').innerHTML=TREE[i][2];setCode($('#treeCode'),'yaml',TREE[i][3]);document.querySelectorAll('#tree button').forEach((b,k)=>b.classList.toggle('sel',k===i))}
+treeSel(0);
+
+/* ---------- jezik predlozaka (izlazi provjereni helm template naredbom) ---------- */
+const TL=[
+ ['.Values / .Release','name: {{ .Release.Name }}-api\nreplicas: {{ .Values.api.replicaCount }}','api:\n  replicaCount: 2','name: shortener-api\nreplicas: 2','<b>.Values</b> dolazi iz values datoteka, <b>.Release</b> iz naredbe (<code>helm install <u>shortener</u> … -n <u>ns</u></code>), <b>.Chart</b> iz <code>Chart.yaml</code>. Točka na početku znači „trenutni kontekst”.'],
+ ['quote','bez: {{ .Values.config.cacheTtl }}\ns:   {{ .Values.config.cacheTtl | quote }}','config:\n  cacheTtl: "3600"','bez: 3600\ns:   "3600"','Znak <code>|</code> je cjevovod kao u bashu: vrijednost s lijeve strane ide u funkciju desno. ConfigMap prima samo stringove, pa bi ga broj <code>3600</code> srušio.'],
+ ['default','LOG_LEVEL: {{ .Values.logLevel | default "info" }}','# logLevel nije zadan','LOG_LEVEL: info','Vrijednost kad ništa nije zadano. Bolje je zadanu vrijednost napisati u <code>values.yaml</code>, jer se tamo vidi. Za obavezne vrijednosti postoji <code>required "poruka"</code>: render padne s tvojom porukom.'],
+ ['if','{{- if .Values.ingress.enabled }}\nkind: Ingress\n{{- end }}','ingress:\n  enabled: true','kind: Ingress','Uključi dio predloška po uvjetu. Crtica u <code>{{-</code> briše razmak i novi red ispred izraza, inače u rezultatu ostanu prazni redovi.'],
+ ['with','{{- with .Values.ingress.host }}\nhost: {{ . }}\n{{- end }}','ingress:\n  host: x.example.com','host: x.example.com','Ako vrijednost postoji, uđi u nju: unutar bloka je točka <code>.</code> baš ta vrijednost. Ako je prazna, blok se preskoči. Tako je kod nas <code>host</code> neobavezan.'],
+ ['range','rules:\n{{- range .Values.hosts }}\n  - host: {{ . }}\n{{- end }}','hosts:\n  - a.example.com\n  - b.example.com','rules:\n  - host: a.example.com\n  - host: b.example.com','Petlja kroz listu. I ovdje točka postaje trenutni element, pa se do releasea unutar petlje dolazi s <code>$.Release.Name</code>.'],
+ ['toYaml + nindent','resources:\n  {{- toYaml .Values.api.resources | nindent 2 }}','api:\n  resources:\n    requests: { cpu: 50m }\n    limits: { memory: 256Mi }','resources:\n  limits:\n    memory: 256Mi\n  requests:\n    cpu: 50m','Ubaci cijeli komad YAML-a iz values. <code>nindent 2</code> krene u novi red i svaki redak uvuče za 2 mjesta. Kriva uvlaka je najčešća greška u chartovima.'],
+ ['include','labels:\n  {{- include "shortener.labels" . | nindent 2 }}','# definirano u\n# templates/_helpers.tpl','labels:\n  app.kubernetes.io/name: shortener\n  app.kubernetes.io/instance: shortener\n  # …','Isti labeli na svim objektima, napisani jednom. Točka na kraju proslijedi kontekst, bez nje predložak ne bi vidio <code>.Release</code>.'],
+ ['checksum/config','annotations:\n  checksum/config: {{ include (print\n    $.Template.BasePath "/configmap.yaml")\n    . | sha256sum }}','config:\n  cacheTtl: "3600"','annotations:\n  checksum/config: dfbfdee3ae20…','Podovi ne vide izmjenu ConfigMapa dok se ne restartaju. Hash sadržaja u predlošku poda to rješava: promijeni se ConfigMap → promijeni se hash → novi ReplicaSet → <b>rolling update</b>.'],
+];
+$('#tlBtns').innerHTML=TL.map((x,i)=>`<button onclick="tlSel(${i})">${x[0]}</button>`).join('');
+function tlSel(i){const x=TL[i];setCode($('#tlT'),'yaml',x[1]);setCode($('#tlV'),'yaml',x[2]);setCode($('#tlR'),'yaml',x[3]);$('#tlX').innerHTML=x[4];document.querySelectorAll('#tlBtns button').forEach((b,k)=>b.classList.toggle('sel',k===i))}
+tlSel(0);
+
+/* ---------- prioritet vrijednosti ---------- */
+const PL=[{n:'values.yaml',note:'uvijek',a:'',v:{'api.replicaCount':'2','api.image.tag':'bfa079d','db.storage':'1Gi'},on:true,lock:true},
+ {n:'-f values-prod.yaml',a:' -f values-prod.yaml',v:{'api.replicaCount':'3','db.storage':'10Gi'},on:true},
+ {n:'-f values-hotfix.yaml',a:' -f values-hotfix.yaml',v:{'api.image.tag':'e6f6370'},on:false},
+ {n:'--set',a:' --set api.replicaCount=5',v:{'api.replicaCount':'5'},on:false}];
+function prRender(){const win={};PL.forEach((l,i)=>{if(l.on)Object.entries(l.v).forEach(([k,v])=>win[k]={v,i})});
+  $('#prL').innerHTML=PL.map((l,i)=>`<label class="layer ${l.on?'':'offl'}"><input type="checkbox" ${l.on?'checked':''} ${l.lock?'disabled':''} onchange="PL[${i}].on=this.checked;prRender()"><code>${l.n}</code>${l.note?` <small>${l.note}</small>`:''}<span class="vals">${Object.entries(l.v).map(([k,v])=>l.on&&win[k].i===i?`<b>${k}: ${v}</b>`:`<s>${k}: ${v}</s>`).join('<br>')}</span></label>`).join('');
+  $('#prCmd').textContent='$ helm upgrade demo helm/shortener'+PL.filter(l=>l.on).map(l=>l.a).join('');
+  $('#prR').innerHTML='<tr><th>vrijedi</th><th></th><th>dolazi iz</th></tr>'+Object.entries(win).map(([k,w])=>`<tr><td><code>${k}</code></td><td><b>${w.v}</b></td><td>${PL[w.i].n}</td></tr>`).join('')}
+prRender();
+
+/* ---------- sto napravi upgrade ---------- */
+const HU=[
+ ['1 · vrijednosti','Spoji <code>values.yaml</code>, sve <code>-f</code> datoteke i <code>--set</code> u jedan skup vrijednosti.',[['$ helm upgrade demo helm/shortener -f values-dev.yaml --set api.replicaCount=3','cmd'],['api.replicaCount: 2 → 3','dim']]],
+ ['2 · render','Popuni predloške. Rezultat je <b>običan YAML</b>, isti koji ispiše <code>helm template</code>. Greška u predlošku stane ovdje i cluster ostaje netaknut.',[['kind: Deployment … replicas: 3','dim']]],
+ ['3 · usporedba','Usporedi s prošlom revizijom: novi objekti se stvore, promijenjeni izmijene, a oni kojih <b>više nema u chartu se obrišu</b>. To <code>kubectl apply</code> sam ne radi.',[['Deployment demo-api     izmijenjen','changed'],['Service demo-api        isti','dim']]],
+ ['4 · API server','Pošalje promjene API serveru, isto kao <code>kubectl</code>. Helm u clusteru nema nikakav svoj pod: radi s tvojim pravima iz kubeconfiga.',[['deployment.apps/demo-api → spec.replicas: 3','ok']]],
+ ['5 · revizija','Zapiše novu reviziju: vrijednosti i gotove manifeste. Povijest je u <b>Secretima</b> u istom namespaceu, zadano zadnjih 10. Odatle radi <code>helm rollback</code>.',[['$ kubectl get secret | grep helm.release','cmd'],['sh.helm.release.v1.demo.v1',''],['sh.helm.release.v1.demo.v2','ok']]],
+ ['6 · rollout','Helm je gotov i piše <code>STATUS: deployed</code>. <b>Podovi se možda tek dižu!</b> Ako želiš čekati da postanu Ready, dodaj <code>--wait</code>.',[['STATUS: deployed','ok'],['REVISION: 2','']]],
+];
+let huI=-1;$('#huSteps').innerHTML=HU.map(h=>`<span class="step">${h[0]}</span>`).join('');
+function huReset(){huI=-1;$('#tHu').innerHTML='';document.querySelectorAll('#huSteps .step').forEach(s=>s.className='step');$('#huTxt').innerHTML='Helm je samo program na tvom računalu (ili u CI-ju). Sve radi u jednom prolazu, a u clusteru ostavi objekte i zapis o reviziji.';$('#huBtn').textContent='Sljedeći korak ▶'}
+function huStep(){if(huI>=HU.length-1){huReset();return}huI++;const h=HU[huI];$('#huTxt').innerHTML=h[1];h[2].forEach(([x,c])=>{const d=document.createElement('div');d.className='tl '+c;d.textContent=x;$('#tHu').appendChild(d)});$('#tHu').scrollTop=1e4;
+  document.querySelectorAll('#huSteps .step').forEach((s,k)=>s.className='step'+(k<huI?' past':k===huI?' cur':''));$('#huBtn').textContent=huI>=HU.length-1?'↺ još jednom':'Sljedeći korak ▶'}
+huReset();
+
+/* ---------- ingress pravila ---------- */
+const IR=[['api.example.com','/','api:8000'],['example.com','/','web:80'],['example.com','/admin','admin:80']];
+function irRun(){const h=$('#irH').value,pth=$('#irP').value;const m=IR.map((r,i)=>({r,i})).filter(({r})=>r[0]===h&&(r[1]==='/'||pth===r[1]||pth.startsWith(r[1]+'/'))).sort((a,b)=>b.r[1].length-a.r[1].length)[0];
+  $('#irRules').innerHTML=IR.map((r,i)=>`<div class="rule ${m&&m.i===i?'on':''}"><span>${r[0]}</span><span style="color:var(--muted)">${r[1]}</span><span>→ Service ${r[2]}</span></div>`).join('');
+  const s=$('#irSt');s.className='status '+(m?'good':'bad');s.innerHTML=`<span>${m?`Promet ide na Service ${m.r[2]}.`:'404 page not found: nijedno pravilo nema taj host.'}</span>`}
+irRun();
+
+/* ---------- push / pull ---------- */
+const PP=[
+ {b:'CI je kompromitiran',a:'Napadač ima 🔑 clustera: može pročitati Secrete i pokrenuti što želi.',c:'CI nema ključ clustera. Napadač mora proći kroz git: promjena je vidljiva i traži review.',bad:['pp2','pp3'],ok:['pp5']},
+ {b:'netko ručno mijenja cluster',a:'Nitko ne primijeti do sljedećeg deploya. Tada izmjena nestane ili deploy padne.',c:'Argo CD javi <b>OutOfSync</b>, a uz <code>selfHeal</code> i vrati na stanje iz gita.',bad:['pp3'],ok:['pp5']},
+ {b:'što je trenutno pokrenuto?',a:'Pitaš cluster ili tražiš zadnji uspješan pipeline.',c:'Pogledaš git: piše u <code>values-dev.yaml</code> na <code>main</code>.',bad:['pp3'],ok:['pp4']},
+ {b:'cluster je propao',a:'Ponovno pokreni sve pipelineove, pravim redom.',c:'Novi cluster, instaliraj Argo CD, primijeni <code>application.yaml</code>. Podatke baze vraćaš iz backupa.',bad:['pp3'],ok:['pp4','pp5']},
+];
+$('#ppBtns').innerHTML=PP.map((x,i)=>`<button onclick="ppSel(${i})">${x.b}</button>`).join('');
+function ppSel(i){const x=PP[i];$('#ppA').innerHTML=x.a;$('#ppB').innerHTML=x.c;for(let k=1;k<6;k++)$('#pp'+k).className='comp'+(x.bad.includes('pp'+k)?' fail':x.ok.includes('pp'+k)?' ok':'');document.querySelectorAll('#ppBtns button').forEach((b,k)=>b.classList.toggle('sel',k===i))}
+ppSel(0);
+
+/* ---------- ci i cd ---------- */
+const CD=['Pull request je pregledan i mergean.','Pipeline iz 6. i 7. tjedna: testovi prođu, image se izgradi.','Image je objavljen s punim SHA-om. <b>U clusteru se još ništa nije promijenilo.</b>','Novi tag ide u <code>values-dev.yaml</code>: ručno ili zadnjim korakom CI-ja. <b>Ovo je deploy.</b>','Argo CD vidi novi commit, renderira chart i primijeni razliku.','Deployment napravi novi ReplicaSet i postupno zamijeni podove.'];
+let cdI=-1;function cdStep(){cdI=cdI>=CD.length-1?-1:cdI+1;document.querySelectorAll('#cdChain .comp').forEach((c,k)=>c.className='comp'+(k<cdI?' ok':k===cdI?' on':''));$('#cdTxt').innerHTML=cdI<0?'':CD[cdI];$('#cdBtn').textContent=cdI>=CD.length-1?'↺ ispočetka':'Sljedeći korak ▶'}
 
 /* ---------- povijest izmjena: UI ---------- */
 const fmtD=d=>{const[y,m,dd]=d.split('-');return`${+dd}. ${+m}. ${y}.`};

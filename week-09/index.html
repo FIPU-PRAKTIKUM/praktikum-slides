@@ -198,6 +198,19 @@ label.chk{font-size:15px;white-space:nowrap;font-family:var(--mono);display:flex
 .term.wrap{white-space:pre-wrap}
 select{font:15px var(--mono);padding:7px 10px;border:1.5px solid var(--ink);border-radius:8px;background:var(--paper)}
 .toggle{display:flex;gap:6px;align-items:center;font-size:16px}
+/* ---- teorija (v1.1) ---- */
+.th{font-size:17px;line-height:1.45}.th.col{display:block}
+.th b.k{font-family:var(--mono)}
+table.t.sm{font-size:16.5px}table.t.sm th,table.t.sm td{padding:8px 12px}table.t.sm th{font-size:13px}
+.sc button{font-size:15px;padding:8px 13px}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.vs .card{min-height:148px;font-size:18px;line-height:1.45}
+.rs{border:2px dashed var(--line);border-radius:14px;padding:12px;min-height:118px;position:relative}
+.rs h5{margin:0 0 8px;font:700 14px var(--mono);display:flex;justify-content:space-between}
+.rs h5 span{color:var(--muted);font-weight:500}
+.rs.cur{border-color:var(--accent);border-style:solid}
+.rs .pods{min-height:56px}.rs .pod{width:138px;padding:7px 9px;cursor:default}
+#an{font-size:13.5px;line-height:1.42}
 </style>
 </head>
 <body>
@@ -210,6 +223,22 @@ select{font:15px var(--mono);padding:7px 10px;border:1.5px solid var(--ink);bord
   <h1>Kubernetes I:<br>od Composea do clustera</h1>
   <p class="sub" style="font-size:24px;max-width:820px">Ne pokrećeš kontejnere. Opišeš <strong>koliko čega treba biti</strong>, a Kubernetes to stanje <strong>stalno održava</strong>.</p>
   <div class="hint"><kbd>→</kbd> <kbd>Space</kbd> naprijed · <kbd>←</kbd> natrag · <kbd>V</kbd> povijest izmjena · gumbi na slajdovima su interaktivni</div>
+</section>
+
+<!-- ZASTO -->
+<section class="slide">
+  <div class="eyebrow">Zašto orkestracija</div>
+  <h2>Gdje Compose stane</h2>
+  <p class="sub">Compose upravlja kontejnerima na <b>jednom stroju</b>. Odaberi situaciju i usporedi.</p>
+  <div class="btns sc" id="whyBtns"></div>
+  <div class="vs" style="margin-top:16px">
+    <div class="card"><h4>Docker Compose <small>jedan stroj</small></h4><div id="whyC"></div></div>
+    <div class="card"><h4>Kubernetes <small>cluster</small></h4><div id="whyK"></div></div>
+  </div>
+  <div class="row" style="margin-top:18px;flex:none">
+    <div class="card th col" style="gap:4px"><b>Orkestrator</b> odlučuje gdje se što pokreće i drži željeno stanje na skupu strojeva (<b>clusteru</b>).</div>
+    <div class="card th col" style="gap:4px"><b>Kad ti ne treba?</b> Jedna mala aplikacija na jednom serveru: Compose je jednostavniji i dovoljan. Kubernetes se isplati kad ti trebaju više strojeva, replike i deploy bez prekida.</div>
+  </div>
 </section>
 
 <!-- 2. COMPOSE -> K8S -->
@@ -291,6 +320,97 @@ volumes:
   </div>
 </section>
 
+<!-- ANATOMIJA -->
+<section class="slide">
+  <div class="eyebrow">k8s/api.yaml (skraćeno)</div>
+  <h2>Anatomija manifesta</h2>
+  <div class="row" style="margin-top:12px">
+    <div class="col" style="flex:.9">
+      <pre class="code" id="an" data-lang="yaml">apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: ghcr.io/…/praktikum-demo-app:bfa079d
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef: { name: shortener-config }
+            - secretRef: { name: shortener-db }</pre>
+    </div>
+    <div class="col" style="gap:9px">
+      <div class="card f th" data-target="an" data-hl="0-3"><b>Svaki objekt</b> ima iste dijelove: <code>apiVersion</code> i <code>kind</code> (koja vrsta), <code>metadata</code> (ime, labeli), <code>spec</code> (željeno stanje).</div>
+      <div class="card f th" data-target="an" data-hl="4-5"><b>Željeno stanje:</b> dvije kopije. Stvarno stanje Kubernetes sam dopisuje u <code>status</code>: <code>kubectl get deploy api -o yaml</code>.</div>
+      <div class="card f th" data-target="an" data-hl="9-21"><b>template</b> je predložak poda. Sve ispod njega je zapravo manifest Poda, samo bez imena.</div>
+      <div class="card f th" data-target="an" data-hl="6-8,10-12"><b>selector mora odgovarati labelima</b> iz predloška. Tako Deployment zna koji su podovi njegovi. Ako se razlikuju, API server odbije manifest.</div>
+      <div class="card f th" data-target="an" data-hl="19-21"><b>Konfiguracija je izvan imagea:</b> isti image, drugi ConfigMap i Secret po okruženju.</div>
+      <div class="card f th">Ne znaš polje? <code>kubectl explain deployment.spec.strategy</code></div>
+    </div>
+  </div>
+</section>
+
+<!-- ROLLING UPDATE -->
+<section class="slide" id="sRoll">
+  <div class="eyebrow">Simulator · Deployment → ReplicaSet → Pod</div>
+  <h2>Nova verzija bez prekida</h2>
+  <div class="row" style="margin-top:10px">
+    <div class="col" style="flex:1.3;gap:10px">
+      <div class="btns">
+        <button class="primary" onclick="ruNew(true)">novi image</button>
+        <button class="drift" onclick="ruNew(false)">novi image, tag ne postoji</button>
+        <button onclick="ruUndo()">kubectl rollout undo</button>
+        <button class="ghost" onclick="ruReset()">↺</button>
+      </div>
+      <div class="kv" style="margin:0">Deployment api · replicas: 4 · maxSurge 25% (1) · maxUnavailable 25% (1)</div>
+      <div id="ruRS" style="display:flex;flex-direction:column;gap:10px"></div>
+      <div class="status" id="ruSt"></div>
+    </div>
+    <div class="col" style="flex:.7;gap:10px">
+      <div class="card th"><b>Deployment</b> ne pravi podove sam. Za svaku verziju predloška napravi <b>ReplicaSet</b>, a on drži broj podova.</div>
+      <div class="card th"><b>Rolling update:</b> novi ReplicaSet raste, stari se smanjuje. <code>maxSurge</code> = koliko podova smije biti viška, <code>maxUnavailable</code> = koliko ih smije nedostajati.</div>
+      <div class="card th"><b>Loš image ne ruši aplikaciju:</b> novi podovi nikad ne postanu Ready, pa se stari dalje ne gase.</div>
+      <div class="card th"><b>undo</b> samo ponovno poveća stari ReplicaSet. Zato ostaju s 0 podova.</div>
+    </div>
+  </div>
+</section>
+
+<!-- KOJI OBJEKT -->
+<section class="slide">
+  <div class="eyebrow">Workload objekti</div>
+  <h2>Nije sve Deployment</h2>
+  <div class="row" style="margin-top:12px">
+    <div class="col" style="flex:1.15">
+      <table class="t sm">
+        <tr><th>objekt</th><th>obećava</th><th>primjer</th></tr>
+        <tr><td><b>Deployment</b></td><td>N istih, zamjenjivih podova</td><td>naš API, Redis kao cache</td></tr>
+        <tr><td><b>StatefulSet</b></td><td>stalno ime (<code>db-0</code>) i vlastiti disk</td><td>PostgreSQL</td></tr>
+        <tr><td><b>DaemonSet</b></td><td>po jedan pod na svakom nodeu</td><td>skupljanje logova, metrike</td></tr>
+        <tr><td><b>Job</b></td><td>izvrši do kraja, pa stani</td><td>migracija baze</td></tr>
+        <tr><td><b>CronJob</b></td><td>Job po rasporedu</td><td>noćni backup</td></tr>
+      </table>
+      <div class="card th"><b>Disk nadživi pod.</b> Pod traži disk preko <b>PersistentVolumeClaima</b> (PVC). Obrišeš <code>db-0</code>: novi <code>db-0</code> dobije isti PVC i podaci su tu. PVC ostaje i kad obrišeš StatefulSet, pa ga brišeš posebno.</div>
+    </div>
+    <div class="col" style="flex:.85">
+      <div class="kv" style="margin:0;font-size:15px">Koji objekt bi odabrao?</div>
+      <div class="big" id="woQ" style="font-size:23px;min-height:96px"></div>
+      <div class="opts" id="woO"></div>
+      <div class="status" id="woS"></div>
+      <div class="btns"><button onclick="woNext()">sljedeće pitanje ▶</button></div>
+    </div>
+  </div>
+</section>
+
 <!-- 5. LABELI I SERVICE -->
 <section class="slide">
   <div class="eyebrow">Labeli, Service, Endpoints</div>
@@ -309,6 +429,33 @@ volumes:
     <div class="col">
       <div class="term" id="tSvc"></div>
       <div class="card" style="font-size:16.5px;line-height:1.45"><b>port-forward</b> ide uvijek na <b>jedan</b> pod. Raspodjelu vidiš samo iznutra, iz clustera, preko imena Servicea <code>api</code>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- SERVICE: TIPOVI I DNS -->
+<section class="slide">
+  <div class="eyebrow">Service · namespace · DNS</div>
+  <h2>Odakle se Service vidi i kako se zove</h2>
+  <div class="row" style="margin-top:12px">
+    <div class="col">
+      <table class="t sm">
+        <tr><th>type</th><th>dostupan</th><th>kada</th></tr>
+        <tr><td><b>ClusterIP</b></td><td>samo unutar clustera</td><td>zadano; baza, cache, API iza Ingressa</td></tr>
+        <tr><td><b>NodePort</b></td><td>na portu svakog nodea (30000–32767)</td><td>proba, rijetko u produkciji</td></tr>
+        <tr><td><b>LoadBalancer</b></td><td>vanjska adresa od cloud providera</td><td>ulaz u cluster; na kindu ostaje <code>&lt;pending&gt;</code></td></tr>
+      </table>
+      <div class="card th"><code>port</code> je port Servicea, <code>targetPort</code> port aplikacije u kontejneru. Ako je <code>targetPort</code> izostavljen, isti je kao <code>port</code>.</div>
+      <div class="card th"><b>Namespace</b> dijeli cluster logički: imena moraju biti jedinstvena samo unutar njega. Sam po sebi <b>nije sigurnosna granica</b>: pod iz jednog namespacea može zvati Service iz drugog.</div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <div class="kv" style="margin:0 0 8px">pod u namespaceu <select id="dnNs" onchange="dnRun()"><option>shortener</option><option>default</option></select> zove</div>
+        <select id="dnName" onchange="dnRun()" style="width:100%"><option>shortener-api</option><option>shortener-api.shortener</option><option>shortener-api.shortener.svc.cluster.local</option></select>
+      </div>
+      <div class="term wrap" id="tDns" style="flex:none;min-height:130px"></div>
+      <div class="status" id="dnSt"></div>
+      <div class="card th">Puno ime: <code>service.namespace.svc.cluster.local</code>. Kratko ime radi samo unutar istog namespacea, zato je kod nas dovoljno <code>POSTGRES_HOST: db</code>.</div>
     </div>
   </div>
 </section>
@@ -335,6 +482,7 @@ volumes:
         <tr><td><b>znači</b></td><td>„trenutno ne mogu služiti”</td><td>„zaglavio sam”</td></tr>
         <tr><td><b>kod nas</b></td><td><code>/health</code></td><td><code>/</code></td></tr>
       </table>
+      <div class="card" style="font-size:16.5px;line-height:1.45"><b>startupProbe</b> je za aplikacije koje se sporo dižu: dok ne prođe, druge dvije se ne izvršavaju, pa liveness ne ubije pod usred pokretanja.</div>
       <div class="card" style="font-size:16.5px;line-height:1.45">Probaj: ugasi bazu s <code>/</code>, pa s <code>/health</code> kao liveness. U drugom slučaju Kubernetes restarta API podove, a baza je i dalje dolje. <b>Restart ne popravlja ovisnost.</b></div>
     </div>
   </div>
@@ -365,6 +513,7 @@ volumes:
         <div class="status" id="oomSt" style="margin-top:8px"></div>
       </div>
       <div class="card" style="font-size:16.5px;line-height:1.45"><b>requests</b> je rezervacija: scheduler zbraja requests, ne stvarnu potrošnju. Ako nijedan node nema toliko slobodnog, pod ostaje <code>Pending</code>: <i>0/1 nodes are available: 1 Insufficient cpu</i>.</div>
+      <div class="card" style="font-size:16.5px;line-height:1.45"><b>CPU je drukčiji:</b> preko <code>limits.cpu</code> pod se samo usporava (throttling), ne gasi se. <code>100m</code> = desetina jezgre.</div>
     </div>
   </div>
 </section>
@@ -386,6 +535,23 @@ volumes:
       <div class="card" style="font-size:18px;line-height:1.5">Šifrirane tajne u gitu (Sealed Secrets, External Secrets): <b>13. tjedan</b>.</div>
     </div>
   </div>
+</section>
+
+<!-- STANJA PODA -->
+<section class="slide">
+  <div class="eyebrow">Dijagnostika</div>
+  <h2>Stanje ti kaže dokle je pod stigao</h2>
+  <div class="steps" style="margin-top:4px"><span class="step cur">1 · kubectl get pods</span><span class="step cur">2 · kubectl describe pod (Events)</span><span class="step cur">3 · kubectl logs [--previous]</span></div>
+  <table class="t sm" style="margin-top:8px">
+    <tr><th>STATUS</th><th>dokle je stigao</th><th>čest uzrok</th><th>gdje piše</th></tr>
+    <tr class="f"><td><code>Pending</code></td><td>nema nodea</td><td>preveliki <code>requests</code>, PVC čeka disk</td><td>describe</td></tr>
+    <tr class="f"><td><code>ImagePullBackOff</code></td><td>ima node, nema image</td><td>krivi tag, privatni registry</td><td>describe</td></tr>
+    <tr class="f"><td><code>CreateContainerConfigError</code></td><td>ima image, ne može složiti kontejner</td><td>ne postoji Secret ili ConfigMap</td><td>describe</td></tr>
+    <tr class="f"><td><code>CrashLoopBackOff</code></td><td>pokrene se pa padne, iznova</td><td>greška u aplikaciji ili konfiguraciji</td><td><b>logs --previous</b></td></tr>
+    <tr class="f"><td><code>OOMKilled</code></td><td>radio je, kernel ga je ubio</td><td><code>limits.memory</code> premalen ili curenje memorije</td><td>describe (Last State)</td></tr>
+    <tr class="f"><td><code>Running 0/1</code></td><td>radi, ali nije spreman</td><td>readiness pada</td><td>describe, logs</td></tr>
+  </table>
+  <p class="th" style="margin:12px 0 0;color:var(--muted)">Exit code: <code>1</code> greška aplikacije · <code>137</code> = 128 + 9 (SIGKILL, često OOM) · <code>143</code> = 128 + 15 (SIGTERM, uredno gašenje). <b>BackOff</b> znači da Kubernetes čeka sve dulje između pokušaja.</p>
 </section>
 
 <!-- 9. DEBUGGING -->
@@ -425,6 +591,23 @@ data:
   </div>
 </section>
 
+<!-- KVIZ 2 -->
+<section class="slide">
+  <div class="eyebrow">Provjeri se · 2. dio</div>
+  <h2>Točno ili ne?</h2>
+  <p class="sub">Klikni karticu za odgovor.</p>
+  <div class="quiz">
+    <div class="q no" onclick="this.classList.toggle('open')"><pre>Deploy s krivim tagom
+# aplikacija je odmah nedostupna</pre><div class="ans"><span class="tag">✗ NE</span> · stari podovi rade dok novi ne postanu Ready. Rollout zapne, a ti pokreneš <code>kubectl rollout undo</code>.</div></div>
+    <div class="q yes" onclick="this.classList.toggle('open')"><pre>kubectl delete pod db-0
+# podaci u bazi ostaju</pre><div class="ans"><span class="tag">✓ DA</span> · podaci su na PVC-u, a novi <code>db-0</code> dobije isti PVC.</div></div>
+    <div class="q no" onclick="this.classList.toggle('open')"><pre>Promijenim ConfigMap i napravim apply
+# podovi odmah vide nove vrijednosti</pre><div class="ans"><span class="tag">✗ NE</span> · varijable okruženja čitaju se samo pri pokretanju. Treba <code>kubectl rollout restart deploy/api</code>. Helm to rješava sljedeći tjedan.</div></div>
+    <div class="q no" onclick="this.classList.toggle('open')"><pre>limits.cpu prekoračen
+# pod je ubijen (OOMKilled)</pre><div class="ans"><span class="tag">✗ NE</span> · za CPU se pod samo <b>usporava</b> (throttling). Ubija se samo zbog memorije.</div></div>
+  </div>
+</section>
+
 <!-- 11. LAB -->
 <section class="slide">
   <div class="eyebrow">Zadatak lab-09</div>
@@ -457,6 +640,7 @@ data:
 
 <script>
 const VERZIJE=[
+  {v:'1.1',d:'2026-12-15',sto:['Više teorije: zašto orkestracija, anatomija manifesta, workload objekti, tipovi Servicea i DNS, stanja poda','Simulator rolling updatea i ReplicaSeta','startupProbe, CPU throttling i drugi dio kviza'],slides:[2,6,7,8,10,11,12,14,17]},
   {v:'1.0',d:'2026-12-04',sto:['Prva verzija: 11 slajdova','Simulatori: reconcile petlja, Service i Endpoints, probe, scheduler','Debugging pet pokvarenih podova s pravim izlazima iz kind clustera'],slides:[]},
 ];
 /* ---------- helpers ---------- */
@@ -623,7 +807,7 @@ function prRender(){$('#prPods').innerHTML=pr.map(p=>{const cls=p.st!=='Running'
   else if(!db&&$('#prPath').value==='/'){s.className='status warn';s.innerHTML='<span>Baza je dolje: podovi su izvan Servicea, ali <b>&nbsp;žive&nbsp;</b>. Čim se baza vrati, odmah su Ready.</span>'}
   else if(!db){s.className='status bad';s.innerHTML='<span>Baza je dolje, a Kubernetes <b>&nbsp;restarta API&nbsp;</b>: buka, restart ništa ne popravlja.</span>'}
   else{s.className='status';s.innerHTML='<span>Podovi se oporavljaju…</span>'}}
-function prTick(){if(!slides[5].classList.contains('active'))return;const db=$('#prDb').checked,path=$('#prPath').value;
+function prTick(){if(!$('#prPods').closest('.slide').classList.contains('active'))return;const db=$('#prDb').checked,path=$('#prPath').value;
   pr.forEach(p=>{if(p.st!=='Running'){p.wait--;if(p.wait<=0){p.st='Running';prLog(`${p.n}: kontejner ponovno pokrenut`)}return}
     const ready=db;if(ready!==p.ready){p.ready=ready;prLog(ready?`${p.n}: Readiness OK → natrag u Service`:`${p.n}: Readiness probe failed: HTTP 503 → izvan Servicea`,ready?'g':'w')}
     const live=path==='/'?true:db;if(!live){p.fail++;if(p.fail>=3){p.fail=0;p.restarts++;p.st=p.restarts>=3?'CrashLoopBackOff':'Restarting';p.wait=p.restarts>=3?4:2;p.ready=false;prLog(`${p.n}: Liveness probe failed: HTTP 503, will be restarted`,'r')}}else p.fail=0});
@@ -691,6 +875,54 @@ function dbgRun(w){const c=CASES[dbgI];out($('#tDbg'),[{h:'',d:10},{h:w==='descr
 function dbgAns(k,b){const c=CASES[dbgI],s=$('#dbgSt');if(k===c.ok){b.classList.add('right');solved.add(dbgI);s.className='status good';s.innerHTML=`<span>✓ Točno. Riješeno ${solved.size}/5.</span>`;dbgCases()}
   else{b.classList.add('wrong');s.className='status bad';s.innerHTML='<span>Nije to. Što kažu Events ili logovi?</span>'}}
 dbgSel(0);
+
+/* ---------- zasto orkestracija ---------- */
+const WHY=[
+  {b:'kontejner padne',c:'Uz <code>restart: unless-stopped</code> Docker ga ponovno pokrene, na istom stroju.',k:'Kubelet ga ponovno pokrene. Dok nije spreman, Service mu ne šalje promet.'},
+  {b:'stroj se ugasi',c:'<b>Sve je dolje</b> dok netko ne popravi stroj.',k:'Deployment digne podove na <b>drugom nodeu</b> (zadano nakon otprilike 5 minuta). Na našem kindu nema drugog nodea, pa ni preseljenja.'},
+  {b:'treba 5 kopija',c:'<code>--scale api=5</code> radi, ali na istom stroju. Objavljeni port 8000 može zauzeti samo jedna kopija.',k:'<code>replicas: 5</code>. Scheduler ih rasporedi po nodeovima, a Service dijeli promet.'},
+  {b:'nova verzija',c:'Stari kontejner se ugasi, pa se digne novi: <b>kratak prekid</b>.',k:'<b>Rolling update:</b> stari podovi rade dok novi ne postanu Ready.'},
+  {b:'netko obriše kontejner',c:'Nema ga dok netko ponovno ne pokrene <code>docker compose up</code>.',k:'Controller vidi razliku i odmah digne novi pod.'},
+];
+$('#whyBtns').innerHTML=WHY.map((w,i)=>`<button onclick="whySel(${i})">${w.b}</button>`).join('');
+function whySel(i){$('#whyC').innerHTML=WHY[i].c;$('#whyK').innerHTML=WHY[i].k;document.querySelectorAll('#whyBtns button').forEach((b,k)=>b.classList.toggle('sel',k===i))}
+whySel(0);
+
+/* ---------- rolling update ---------- */
+const RU={R:4,surge:1,unav:1};let ru;
+function ruReset(){ru={n:1,sets:[{h:'65475c9458',img:'bfa079d',ok:true,rev:1,pods:[]}]};ru.cur=ru.sets[0];for(let i=0;i<RU.R;i++)ru.cur.pods.push({id:rnd(5),st:'Running'});ruRender()}
+const ruAll=()=>ru.sets.flatMap(s=>s.pods).filter(p=>p.st!=='Terminating');
+const ruReady=()=>ruAll().filter(p=>p.st==='Running').length;
+function ruNew(ok){ru.n++;ru.sets=ru.sets.filter(s=>s===ru.cur||s.pods.length);const s={h:hex10(),img:ok?hex10().slice(0,7):'ne-postoji',ok,rev:ru.n,pods:[]};ru.sets.unshift(s);ru.cur=s;ruRender()}
+const hex10=()=>[...Array(10)].map(()=>'0123456789abcdef'[Math.random()*16|0]).join('');
+function ruUndo(){const o=ru.sets.filter(s=>s!==ru.cur).sort((a,b)=>b.rev-a.rev)[0];if(!o){const s=$('#ruSt');s.className='status bad';s.innerHTML='<span>error: no rollout history found</span>';return}o.rev=++ru.n;ru.cur=o;ruRender()}
+function ruKill(s,p){p.st='Terminating';setTimeout(()=>{s.pods=s.pods.filter(x=>x!==p);ruRender()},900)}
+function ruTick(){if(!$('#sRoll').classList.contains('active'))return;const c=ru.cur,mine=c.pods.filter(p=>p.st!=='Terminating');
+  const old=ru.sets.filter(s=>s!==c).flatMap(s=>s.pods.filter(p=>p.st!=='Terminating').map(p=>({s,p})));
+  const bad=old.find(o=>o.p.st!=='Running');
+  if(bad)ruKill(bad.s,bad.p);else if(old.length&&ruReady()>RU.R-RU.unav)ruKill(old[0].s,old[0].p);
+  if(mine.length<RU.R&&ruAll().length<RU.R+RU.surge){const p={id:rnd(5),st:'ContainerCreating'};c.pods.push(p);setTimeout(()=>{if(p.st!=='Terminating'){p.st=c.ok?'Running':'ImagePullBackOff';ruRender()}},1500)}
+  ruRender()}
+function ruRender(){$('#ruRS').innerHTML=ru.sets.slice(0,3).map(s=>`<div class="rs ${s===ru.cur?'cur':''}"><h5>ReplicaSet api-${s.h} <span>revizija ${s.rev} · :${s.img}</span></h5><div class="pods">${s.pods.map(p=>`<div class="pod ${p.st==='ImagePullBackOff'?'crash':p.st}">…-${p.id}<small>${p.st}</small></div>`).join('')||'<span class="kv">0 podova</span>'}</div></div>`).join('');
+  const r=ruReady(),mine=ru.cur.pods.filter(p=>p.st==='Running').length,done=mine===RU.R&&ruAll().length===RU.R,st=$('#ruSt');
+  if(done){st.className='status good';st.innerHTML=`<span>rollout gotov · Ready ${r}/${RU.R}</span>`}
+  else if(!ru.cur.ok&&ru.cur.pods.some(p=>p.st==='ImagePullBackOff')){st.className='status warn';st.innerHTML=`<span>rollout je zapeo · Ready ${r}/${RU.R}: korisnici i dalje dobivaju staru verziju</span>`}
+  else{st.className='status';st.innerHTML=`<span>rollout u tijeku · Ready ${r}/${RU.R}</span>`}}
+setInterval(ruTick,1100);ruReset();
+
+/* ---------- koji objekt ---------- */
+const WO=['Deployment','StatefulSet','DaemonSet','Job','CronJob'];
+const WOQ=[['Web API bez stanja, treba raditi u 3 kopije.',0,'Kopije su iste i zamjenjive.'],['PostgreSQL koji nakon restarta mora naći svoje podatke.',1,'Treba stalno ime i vlastiti disk.'],['Migracija sheme baze prije nove verzije.',3,'Izvrši se jednom, do kraja.'],['Agent koji skuplja logove sa svakog nodea.',2,'Novi node automatski dobije svoj pod.'],['Backup baze svaku noć u 3 sata.',4,'Job po rasporedu.'],['Redis kao cache: podaci se smiju izgubiti.',0,'Nema diska koji treba čuvati, pa je Deployment dovoljan.']];
+let woI=-1;
+function woNext(){woI=(woI+1)%WOQ.length;$('#woQ').textContent=WOQ[woI][0];$('#woO').innerHTML=WO.map((o,k)=>`<button onclick="woAns(${k},this)">${o}</button>`).join('');const s=$('#woS');s.className='status';s.innerHTML=`<span>Pitanje ${woI+1} od ${WOQ.length}</span>`}
+function woAns(k,b){const q=WOQ[woI],s=$('#woS');if(k===q[1]){b.classList.add('right');s.className='status good';s.innerHTML=`<span>✓ ${q[2]}</span>`}else{b.classList.add('wrong');s.className='status bad';s.innerHTML='<span>Nije. Što taj objekt obećava?</span>'}}
+woNext();
+
+/* ---------- dns ---------- */
+function dnRun(){const ns=$('#dnNs').value,n=$('#dnName').value,ok=ns==='shortener'||n.includes('.'),t=$('#tDns'),s=$('#dnSt');
+  t.innerHTML=`<div class="tl cmd">$ kubectl -n ${ns} run curl … -- curl -s ${n}:8000/health</div>`+(ok?'<div class="tl ok">{"status":"ok","host":"shortener-api-65475c9458-jl5kd",…}</div>':`<div class="tl bad">curl: (6) Could not resolve host: ${n}</div>`);
+  s.className='status '+(ok?'good':'bad');s.innerHTML=`<span>${ok?(ns==='shortener'?'Isti namespace: dovoljno je i kratko ime.':'Drugi namespace: ime uključuje i namespace, pa radi.'):'Kratko ime traži se u namespaceu default, a tamo tog Servicea nema.'}</span>`}
+dnRun();
 
 /* ---------- povijest izmjena: UI ---------- */
 const fmtD=d=>{const[y,m,dd]=d.split('-');return`${+dd}. ${+m}. ${y}.`};
