@@ -211,6 +211,17 @@ table.t.sm{font-size:16.5px}table.t.sm th,table.t.sm td{padding:8px 12px}table.t
 .rs.cur{border-color:var(--accent);border-style:solid}
 .rs .pods{min-height:56px}.rs .pod{width:138px;padding:7px 9px;cursor:default}
 #an{font-size:13.5px;line-height:1.42}
+/* ---- definicije (v1.2) ---- */
+.def{background:var(--paper);border-left:7px solid var(--accent);border-radius:0 12px 12px 0;padding:18px 24px;font-size:25px;line-height:1.42;margin:14px 0 20px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.g3 .card,.g2 .card{font-size:17.5px;line-height:1.45}
+.g3 .card h4,.g2 .card h4{font-size:18px;color:var(--accent)}
+.g3 ul,.g2 ul{margin:0;padding-left:20px}.g3 li,.g2 li{font-size:17.5px;line-height:1.5}
+.note{font-size:17px;line-height:1.45;color:var(--muted);margin:16px 0 0}
+table.t.dt td:first-child{font:700 16.5px var(--mono);color:var(--accent);white-space:nowrap}
+.podbox{border:3px solid var(--accent);border-radius:18px;padding:16px;background:var(--accent-soft)}
+.podbox .cn{background:var(--paper);border:2px solid var(--ink);border-radius:10px;padding:12px;font:600 16px var(--mono);text-align:center}
+.podbox .cn small{display:block;font:500 13px var(--sans);color:var(--muted);margin-top:3px}
 </style>
 </head>
 <body>
@@ -223,6 +234,19 @@ table.t.sm{font-size:16.5px}table.t.sm th,table.t.sm td{padding:8px 12px}table.t
   <h1>Kubernetes I:<br>od Composea do clustera</h1>
   <p class="sub" style="font-size:24px;max-width:820px">Ne pokrećeš kontejnere. Opišeš <strong>koliko čega treba biti</strong>, a Kubernetes to stanje <strong>stalno održava</strong>.</p>
   <div class="hint"><kbd>→</kbd> <kbd>Space</kbd> naprijed · <kbd>←</kbd> natrag · <kbd>V</kbd> povijest izmjena · gumbi na slajdovima su interaktivni</div>
+</section>
+
+<!-- DEFINICIJA -->
+<section class="slide">
+  <div class="eyebrow">Definicija</div>
+  <h2>Što je Kubernetes?</h2>
+  <div class="def"><b>Kubernetes</b> je sustav otvorenog koda koji <b>automatski pokreće, skalira i održava kontejnere</b> na skupu strojeva. Ti opišeš željeno stanje, a on ga stalno održava.</div>
+  <div class="g3">
+    <div class="card"><h4>Što radi</h4><ul><li>bira na kojem stroju se kontejner pokreće</li><li>zamijeni ono što padne</li><li>mijenja broj kopija</li><li>uvodi novu verziju bez prekida</li><li>raspodjeljuje promet</li></ul></div>
+    <div class="card"><h4>Što ne radi</h4><ul><li>ne gradi image (to radi CI)</li><li>ne piše ti konfiguraciju</li><li>ne popravlja grešku u kodu, samo restarta</li><li>ne radi backup baze</li></ul></div>
+    <div class="card"><h4>Odakle dolazi</h4><ul><li>Google, 2014., iz iskustva sa sustavom Borg</li><li>danas ga vodi zaklada CNCF</li><li>grčki: <i>kormilar</i></li><li><b>K8s</b>: K + 8 slova + s</li></ul></div>
+  </div>
+  <p class="note"><b>Deklarativno</b> = kažeš <i>što</i> želiš („dvije kopije API-ja”). <b>Imperativno</b> = kažeš <i>kako</i>, korak po korak („pokreni kontejner, pa još jedan”). Kubernetes je deklarativan, kao Ansible prošli tjedan.</p>
 </section>
 
 <!-- ZASTO -->
@@ -273,6 +297,25 @@ volumes:
   </div>
 </section>
 
+<!-- DEFINICIJA -->
+<section class="slide">
+  <div class="eyebrow">Definicija</div>
+  <h2>Od čega se sastoji cluster?</h2>
+  <div class="def" style="font-size:22px;padding:13px 22px;margin:10px 0 8px"><b>Cluster</b> je skup strojeva kojima Kubernetes upravlja kao jednom cjelinom. Dijeli se na <b>control plane</b> (odlučuje) i <b>nodeove</b> (izvršavaju).</div>
+  <table class="t sm dt" style="margin-top:10px">
+    <tr><th>pojam</th><th>što je</th><th>gdje</th></tr>
+    <tr><td>node</td><td>stroj (fizički ili virtualni) na kojem rade podovi</td><td>kod nas jedan, i to Docker kontejner</td></tr>
+    <tr><td>API server</td><td>ulaz u cluster: svi, i ljudi i komponente, razgovaraju samo s njim</td><td>control plane</td></tr>
+    <tr><td>etcd</td><td>baza ključ–vrijednost u kojoj piše cijelo stanje clustera</td><td>control plane</td></tr>
+    <tr><td>scheduler</td><td>novom podu bira node</td><td>control plane</td></tr>
+    <tr><td>controller manager</td><td>petlje koje uspoređuju željeno i stvarno stanje i ispravljaju razliku</td><td>control plane</td></tr>
+    <tr><td>kubelet</td><td>agent koji na svom nodeu pokreće podove i javlja njihovo stanje</td><td>svaki node</td></tr>
+    <tr><td>container runtime</td><td>program koji stvarno pokreće kontejnere (containerd)</td><td>svaki node</td></tr>
+    <tr><td>kubectl</td><td>naredbeni redak: šalje zahtjeve API serveru</td><td>tvoje računalo</td></tr>
+  </table>
+  <p class="note" style="margin-top:12px"><b>kind</b> (Kubernetes in Docker) napravi cluster na laptopu. Naš jedini node je i control plane i radni node.</p>
+</section>
+
 <!-- 3. ARHITEKTURA -->
 <section class="slide">
   <div class="eyebrow">Arhitektura</div>
@@ -291,6 +334,45 @@ volumes:
   </div>
   <div class="btns"><button class="primary" id="archBtn" onclick="archStep()">Sljedeći korak ▶</button><button class="ghost" onclick="archReset()">↺ ispočetka</button>
     <span class="kv" id="archTxt" style="font-size:16px;margin-left:8px"></span></div>
+</section>
+
+<!-- DEFINICIJA -->
+<section class="slide">
+  <div class="eyebrow">Definicija</div>
+  <h2>Što je Pod?</h2>
+  <div class="def"><b>Pod</b> je <b>najmanja jedinica koju Kubernetes pokreće</b>: jedan ili više kontejnera koji uvijek rade zajedno, na istom nodeu.</div>
+  <div class="g2" style="grid-template-columns:.9fr 1.1fr">
+    <div class="podbox">
+      <div style="display:flex;justify-content:space-between;font:700 15px var(--mono);margin-bottom:12px"><span>Pod api-6cf6…</span><span>IP 10.244.0.5</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div class="cn">api<small>naša aplikacija, port 8000</small></div><div class="cn" style="border-style:dashed">sidecar<small>po potrebi, npr. slanje logova</small></div></div>
+      <div class="cn" style="margin-top:12px;border-color:var(--line)">zajednička mreža i diskovi (volumes)<small>kontejneri se međusobno vide preko localhost</small></div>
+    </div>
+    <div class="card"><h4>Što treba zapamtiti</h4><ul>
+      <li>Najčešće: <b>jedan pod = jedan kontejner</b>.</li>
+      <li>Svaki pod ima <b>svoju IP adresu</b> unutar clustera.</li>
+      <li>Pod je <b>potrošan</b>: ne seli se i ne popravlja, nego se zamijeni novim, s novim imenom i novom IP adresom.</li>
+      <li>Zato ga ne praviš ručno: <b>Deployment</b> ih održava, a <b>Service</b> im daje stalnu adresu.</li>
+    </ul></div>
+  </div>
+  <p class="note"><b>Kontejner ili pod?</b> Kontejner je pokrenuti image. Pod je omotač oko njega koji dodaje mrežu, diskove, probe i pravila restarta. API i baza su <b>dva poda</b>, jer se skaliraju i mijenjaju odvojeno.</p>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Definicije</div>
+  <h2>Osnovni objekti u jednoj rečenici</h2>
+  <p class="sub" style="margin-bottom:0"><b>Objekt</b> je zapis u clusteru o tome što želiš. <b>Manifest</b> je YAML datoteka koja ga opisuje.</p>
+  <table class="t sm dt" style="margin-top:10px">
+    <tr><th>objekt</th><th>definicija</th><th>kod nas</th></tr>
+    <tr><td>Deployment</td><td>održava zadani broj istih podova i uvodi nove verzije</td><td>API, Redis</td></tr>
+    <tr><td>ReplicaSet</td><td>drži točan broj podova jedne verzije; radi ga Deployment</td><td><code>api-6cf65886c4</code></td></tr>
+    <tr><td>StatefulSet</td><td>kao Deployment, ali pod ima stalno ime i vlastiti disk</td><td>PostgreSQL (<code>db-0</code>)</td></tr>
+    <tr><td>Service</td><td>stalna adresa i DNS ime ispred podova koji se mijenjaju</td><td><code>api</code>, <code>db</code>, <code>cache</code></td></tr>
+    <tr><td>ConfigMap</td><td>konfiguracija koja nije tajna</td><td><code>shortener-config</code></td></tr>
+    <tr><td>Secret</td><td>osjetljivi podaci, npr. lozinke</td><td><code>shortener-db</code></td></tr>
+    <tr><td>PVC</td><td>zahtjev za diskom koji nadživi pod (PersistentVolumeClaim)</td><td><code>data-db-0</code></td></tr>
+    <tr><td>Namespace</td><td>logička podjela clustera; imena su jedinstvena unutar njega</td><td><code>default</code></td></tr>
+    <tr><td>Label</td><td>oznaka ključ–vrijednost po kojoj se objekti pronalaze</td><td><code>app: api</code></td></tr>
+  </table>
 </section>
 
 <!-- 4. RECONCILE -->
@@ -640,7 +722,8 @@ data:
 
 <script>
 const VERZIJE=[
-  {v:'1.1',d:'2026-12-15',sto:['Više teorije: zašto orkestracija, anatomija manifesta, workload objekti, tipovi Servicea i DNS, stanja poda','Simulator rolling updatea i ReplicaSeta','startupProbe, CPU throttling i drugi dio kviza'],slides:[2,6,7,8,10,11,12,14,17]},
+  {v:'1.2',d:'2026-12-16',sto:['Definicije: što je Kubernetes, cluster i njegovi dijelovi, Pod','Pregled osnovnih objekata u jednoj rečenici'],slides:[2,5,7,8]},
+  {v:'1.1',d:'2026-12-15',sto:['Više teorije: zašto orkestracija, anatomija manifesta, workload objekti, tipovi Servicea i DNS, stanja poda','Simulator rolling updatea i ReplicaSeta','startupProbe, CPU throttling i drugi dio kviza'],slides:[3,10,11,12,14,15,16,18,21]},
   {v:'1.0',d:'2026-12-04',sto:['Prva verzija: 11 slajdova','Simulatori: reconcile petlja, Service i Endpoints, probe, scheduler','Debugging pet pokvarenih podova s pravim izlazima iz kind clustera'],slides:[]},
 ];
 /* ---------- helpers ---------- */

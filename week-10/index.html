@@ -217,6 +217,17 @@ table.t.sm{font-size:16.5px}table.t.sm th,table.t.sm td{padding:8px 12px}table.t
 .rule{display:flex;gap:10px;align-items:center;border:2px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--paper);font:600 15px var(--mono);transition:all .25s}
 .rule span:last-child{margin-left:auto}
 .rule.on{border-color:var(--accent);background:var(--accent-soft)}
+/* ---- definicije (v1.2) ---- */
+.def{background:var(--paper);border-left:7px solid var(--accent);border-radius:0 12px 12px 0;padding:18px 24px;font-size:25px;line-height:1.42;margin:14px 0 20px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.g3 .card,.g2 .card{font-size:17.5px;line-height:1.45}
+.g3 .card h4,.g2 .card h4{font-size:18px;color:var(--accent)}
+.g3 ul,.g2 ul{margin:0;padding-left:20px}.g3 li,.g2 li{font-size:17.5px;line-height:1.5}
+.note{font-size:17px;line-height:1.45;color:var(--muted);margin:16px 0 0}
+table.t.dt td:first-child{font:700 16.5px var(--mono);color:var(--accent);white-space:nowrap}
+.podbox{border:3px solid var(--accent);border-radius:18px;padding:16px;background:var(--accent-soft)}
+.podbox .cn{background:var(--paper);border:2px solid var(--ink);border-radius:10px;padding:12px;font:600 16px var(--mono);text-align:center}
+.podbox .cn small{display:block;font:500 13px var(--sans);color:var(--muted);margin-top:3px}
 </style>
 </head>
 <body>
@@ -229,6 +240,25 @@ table.t.sm{font-size:16.5px}table.t.sm th,table.t.sm td{padding:8px 12px}table.t
   <h1>Kubernetes II:<br>Helm, Ingress, Argo CD</h1>
   <p class="sub" style="font-size:24px;max-width:860px">Prošli tjedan: <code>kubectl apply</code> s tvog laptopa. Danas: <strong>commit u git</strong>, a cluster se sam uskladi.</p>
   <div class="hint"><kbd>→</kbd> <kbd>Space</kbd> naprijed · <kbd>←</kbd> natrag · <kbd>V</kbd> povijest izmjena · gumbi na slajdovima su interaktivni</div>
+</section>
+
+<!-- DEFINICIJA -->
+<section class="slide">
+  <div class="eyebrow">Definicija</div>
+  <h2>Što je Helm?</h2>
+  <div class="def"><b>Helm</b> je <b>paket manager za Kubernetes</b>. Sve manifeste jedne aplikacije spaja u paket (<b>chart</b>) koji instaliraš, nadograđuješ i vraćaš jednom naredbom.</div>
+  <div class="g3">
+    <div class="card"><h4>Paketi</h4>Kao <code>apt</code> ili <code>pip</code>, samo za cluster. Jedna naredba instalira desetke objekata: tako smo digli Traefik i Argo CD.</div>
+    <div class="card"><h4>Predlošci</h4>Manifest s rupama, npr. <code style="white-space:nowrap">{{ .Values.api.replicaCount }}</code>. Iste datoteke, različite vrijednosti za dev i prod.</div>
+    <div class="card"><h4>Povijest</h4>Svaka instalacija ili nadogradnja je nova <b>revizija</b>. Možeš vidjeti što se mijenjalo i vratiti se.</div>
+  </div>
+  <table class="t sm dt" style="margin-top:10px">
+    <tr><th>pojam</th><th>definicija</th></tr>
+    <tr><td>chart</td><td>paket: predlošci + zadane vrijednosti + opis</td></tr>
+    <tr><td>release</td><td>jedna instalacija charta u clusteru, s imenom</td></tr>
+    <tr><td>repozitorij</td><td>mjesto s kojeg se chartovi preuzimaju, kao registry za imageove</td></tr>
+  </table>
+  <p class="note" style="margin-top:12px">Helm je program na tvom računalu. U clusteru nema svoj poslužitelj: API serveru samo pošalje gotov YAML.</p>
 </section>
 
 <!-- ZASTO HELM -->
@@ -393,6 +423,25 @@ STATUS: deployed
   </div>
 </section>
 
+<!-- DEFINICIJA -->
+<section class="slide">
+  <div class="eyebrow">Definicija</div>
+  <h2>Što je Ingress?</h2>
+  <div class="def"><b>Ingress</b> je Kubernetes objekt s <b>pravilima za ulazni HTTP promet</b>: koji host i koja putanja idu na koji Service.</div>
+  <table class="t sm dt" style="margin-top:10px">
+    <tr><th>pojam</th><th>definicija</th><th>kod nas</th></tr>
+    <tr><td>reverse proxy</td><td>poslužitelj koji prima zahtjeve i prosljeđuje ih aplikacijama iza sebe</td><td>Traefik; može i nginx</td></tr>
+    <tr><td>ingress controller</td><td>reverse proxy u clusteru koji čita Ingress objekte i po njima usmjerava promet</td><td>Traefik</td></tr>
+    <tr><td>IngressClass</td><td>kaže koji controller obrađuje koji Ingress</td><td><code>traefik</code></td></tr>
+    <tr><td>host</td><td>ime iz adrese: jedan ulaz može posluživati više domena</td><td>nije zadan, vrijedi za sve</td></tr>
+    <tr><td>TLS termination</td><td>HTTPS završava na ulazu, dalje kroz cluster ide HTTP</td><td>lokalno ne koristimo</td></tr>
+  </table>
+  <div class="g2" style="margin-top:18px">
+    <div class="card"><h4>Service ili Ingress?</h4><b>Service</b> daje stalnu adresu podovima, ali ne čita HTTP. <b>Ingress</b> razumije host i putanju, pa stoji ispred više Servicea.</div>
+    <div class="card"><h4>Prije i sada</h4>Prošli tjedan <code>kubectl port-forward</code>: privremeni tunel za jednu osobu. Sada stalni ulaz na <code>http://localhost</code>.</div>
+  </div>
+</section>
+
 <!-- 4. INGRESS -->
 <section class="slide">
   <div class="eyebrow">Ingress · Traefik</div>
@@ -454,6 +503,24 @@ spec:
   </div>
 </section>
 
+<!-- DEFINICIJA -->
+<section class="slide">
+  <div class="eyebrow">Definicija</div>
+  <h2>Što je GitOps?</h2>
+  <div class="def"><b>GitOps</b> je način rada u kojem <b>git sadrži željeno stanje sustava</b>, a program u clusteru stvarno stanje stalno usklađuje s njim.</div>
+  <div class="g3">
+    <div class="card"><h4>Izvor istine</h4>Ako nešto nije u gitu, ne bi smjelo biti ni u clusteru. Repo odgovara na pitanje „što je sada u produkciji?”.</div>
+    <div class="card"><h4>Promjena = commit</h4>Nitko ne pokreće <code>kubectl apply</code>. Otvoriš PR, netko ga pregleda, merge pokrene deploy.</div>
+    <div class="card"><h4>Povratak = revert</h4>Staro stanje vratiš s <code>git revert</code>. Ostaje zapisano tko je, kada i zašto vratio.</div>
+  </div>
+  <table class="t sm dt" style="margin-top:10px">
+    <tr><th>pojam</th><th>definicija</th></tr>
+    <tr><td>drift</td><td>razlika između gita i clustera, npr. nakon ručnog <code>kubectl scale</code></td></tr>
+    <tr><td>reconcile</td><td>usklađivanje: usporedi željeno i stvarno, pa ispravi razliku (ista petlja kao u Kubernetesu)</td></tr>
+    <tr><td>CI / CD</td><td>CI provjeri kod i napravi image, CD ga dovede do okruženja. GitOps je jedan način za CD</td></tr>
+  </table>
+</section>
+
 <!-- PUSH / PULL -->
 <section class="slide">
   <div class="eyebrow">GitOps · zašto</div>
@@ -482,6 +549,48 @@ spec:
     <div class="card th col" style="gap:4px"><b>Dobitak:</b> svaka promjena ima autora, review i vrijeme. Novi cluster digneš tako da Argo CD usmjeriš na isti repo.</div>
     <div class="card th col" style="gap:4px"><b>Nije u gitu:</b> podaci u bazi i Secret s lozinkom. Za njih trebaš backup i poseban postupak (<code>make k8s-secret</code>).</div>
   </div>
+</section>
+
+<!-- DEFINICIJA -->
+<section class="slide">
+  <div class="eyebrow">Definicija</div>
+  <h2>Što je Argo CD?</h2>
+  <div class="def"><b>Argo CD</b> je <b>GitOps alat za Kubernetes</b>. Radi u clusteru, prati git repozitorij i cluster drži jednakim onome što u njemu piše.</div>
+  <div class="g2">
+    <div>  <table class="t sm dt" style="margin-top:10px">
+    <tr><th>dio</th><th>što radi</th></tr>
+    <tr><td>application-controller</td><td>uspoređuje git i cluster, pokreće sync</td></tr>
+    <tr><td>repo-server</td><td>dohvaća repo i iz charta složi YAML</td></tr>
+    <tr><td>argocd-server</td><td>web sučelje i API</td></tr>
+    <tr><td>redis</td><td>cache, da se ne računa sve iznova</td></tr>
+  </table></div>
+    <div class="card"><h4>Kako radi</h4><ul>
+      <li>Objekt <b>Application</b> kaže: iz kojeg repoa, u koji namespace.</li>
+      <li>Application je <b>CRD</b> (Custom Resource Definition): novi tip objekta kojim Argo CD proširuje Kubernetes.</li>
+      <li>Argo CD je i sam samo <b>nekoliko podova</b> u namespaceu <code>argocd</code>.</li>
+      <li>Razumije Helm, Kustomize i obične manifeste.</li>
+    </ul></div>
+  </div>
+  <p class="note"><b>Helm ili Argo CD?</b> Ne isključuju se. Helm opisuje <i>što</i> se instalira, a Argo CD brine <i>kada</i> i pazi da tako ostane. Slična alternativa Argo CD-u je Flux.</p>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Definicije</div>
+  <h2>Pojmovi iz Argo CD sučelja</h2>
+  <p class="sub" style="margin-bottom:0">Dva odvojena pitanja: <b>je li isto kao u gitu</b> (sync) i <b>radi li</b> (health).</p>
+  <table class="t sm dt" style="margin-top:10px">
+    <tr><th>pojam</th><th>definicija</th></tr>
+    <tr><td>Synced</td><td>cluster je jednak gitu</td></tr>
+    <tr><td>OutOfSync</td><td>postoji razlika: novi commit ili ručna izmjena</td></tr>
+    <tr><td>Healthy</td><td>objekti rade, npr. svi traženi podovi su Ready</td></tr>
+    <tr><td>Progressing</td><td>promjena je u tijeku, npr. podovi se još dižu</td></tr>
+    <tr><td>Degraded</td><td>nešto ne radi, npr. rollout nije uspio u zadanom roku</td></tr>
+    <tr><td>Refresh</td><td>odmah ponovno usporedi git i cluster; uz automatski sync razliku odmah i primijeni</td></tr>
+    <tr><td>Sync</td><td>primijeni stanje iz gita na cluster</td></tr>
+    <tr><td>Prune</td><td>pri syncu obriši iz clustera ono što je obrisano iz gita</td></tr>
+    <tr><td>Self Heal</td><td>ručnu izmjenu u clusteru automatski vrati na stanje iz gita</td></tr>
+  </table>
+  <p class="note" style="margin-top:12px"><b>Synced ne znači da radi.</b> Krivi image tag u gitu daje Synced: cluster je točno onakav kakav piše, samo podovi ne rade.</p>
 </section>
 
 <!-- 5. GITOPS -->
@@ -640,7 +749,8 @@ postgresPassword: promijeni-me</pre><div class="ans"><span class="tag">✗ NE</s
 
 <script>
 const VERZIJE=[
-  {v:'1.1',d:'2026-12-15',sto:['Helm u dubinu: zašto, struktura charta, jezik predložaka, prioritet vrijednosti, što radi upgrade, kviz','Ingress: usmjeravanje po hostu i putanji','GitOps: push i pull, četiri načela, razdvajanje CI-ja i CD-a, Helm kroz Argo CD'],slides:[2,3,5,6,7,9,11,12,13,16]},
+  {v:'1.2',d:'2026-12-16',sto:['Definicije: što je Helm, Ingress, GitOps i Argo CD','Pojmovi iz Argo CD sučelja'],slides:[2,11,14,17,18]},
+  {v:'1.1',d:'2026-12-15',sto:['Helm u dubinu: zašto, struktura charta, jezik predložaka, prioritet vrijednosti, što radi upgrade, kviz','Ingress: usmjeravanje po hostu i putanji','GitOps: push i pull, četiri načela, razdvajanje CI-ja i CD-a, Helm kroz Argo CD'],slides:[3,4,6,7,8,10,13,15,16,21]},
   {v:'1.0',d:'2026-12-04',sto:['Prva verzija: 8 slajdova','Helm template uživo (dev/prod, --set), release povijest i rollback','Put zahtjeva kroz Ingress s pravim greškama','GitOps simulator: commit, CI, drift, selfHeal, revert'],slides:[]},
 ];
 /* ---------- helpers ---------- */
